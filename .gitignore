@@ -26,3 +26,8 @@ dist-ssr
 *.sln
 *.sw?
 .vercel
+
+# Governance and mission reports (never tracked in application repos)
+docs/reports/
+RAPPORT_PROJET_YAC_TECH.md
+*.report.md

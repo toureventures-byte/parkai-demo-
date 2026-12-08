@@ -120,7 +120,7 @@ function ticketGaps(txs: Tx[], what: string): Finding[] {
       severity: nums.length >= 8 ? "high" : "medium",
       category: "Missing tickets",
       title: `${nums.length} ${what} numbers missing on ${fmtDay(day, true)}`,
-      detail: `Ticket numbers #${nums[0]}–#${nums[nums.length - 1]} skip ${nums.length} numbers between ${timeOfDay(e.from)} and ${timeOfDay(e.to)}. These tickets were issued but never closed out. Missing: ${nums.map((n) => "#" + n).join(", ")}.`,
+      detail: `Ticket numbers #${nums[0]}-#${nums[nums.length - 1]} skip ${nums.length} numbers between ${timeOfDay(e.from)} and ${timeOfDay(e.to)}. These tickets were issued but never closed out. Missing: ${nums.map((n) => "#" + n).join(", ")}.`,
       amount: Math.round(nums.length * avg),
       dates: [day],
     });
@@ -488,7 +488,7 @@ function hourOf(v: Cell): number | null {
   }
   if (v instanceof Date) return v.getUTCHours();
   const s = toText(v);
-  const t = parseTime(s.split(/\s*[-–]\s*/)[0]);
+  const t = parseTime(s.split(/\s*[-\u2013]\s*/)[0]);
   if (t !== null) return Math.floor(t / 3600000);
   const m = s.match(/^(\d{1,2})\s*([ap])\.?m?\.?$/i);
   if (m) return (+m[1] % 12) + (m[2].toLowerCase() === "p" ? 12 : 0);

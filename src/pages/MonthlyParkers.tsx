@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, Search, Trash2, CheckCircle2, Loader2, UploadCloud, X, Users, AlertTriangle } from "lucide-react";
+import { Search, Trash2, CheckCircle2, Loader2, X, Users, AlertTriangle } from "lucide-react";
 import clsx from "clsx";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
@@ -84,7 +84,7 @@ function AddParkerDialog({ property, onClose }: { property: string; onClose: () 
         {error && <p className="mt-4 text-sm text-rose-300">{error}</p>}
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Add parker</Button>
+          <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Add parker</Button>
         </div>
       </form>
     </div>
@@ -101,7 +101,7 @@ function ConfirmRemove({ name, onCancel, onConfirm }: { name: string; onCancel: 
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>Keep</Button>
           <Button variant="danger" disabled={busy} onClick={async () => { setBusy(true); await onConfirm(); }}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Remove
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Remove
           </Button>
         </div>
       </div>
@@ -167,8 +167,8 @@ export default function MonthlyParkers() {
         </p>
         {monthlyStatus === "loading" && <p className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading your roster…</p>}
         {monthlyError && <p className="mt-4 text-sm text-rose-300">{monthlyError}</p>}
-        <Link to="/app/data" className="mt-6 inline-flex items-center gap-2 rounded bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
-          <UploadCloud className="h-4 w-4" /> Upload a roster
+        <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
+          Upload a roster
         </Link>
       </div>
     );
@@ -183,7 +183,7 @@ export default function MonthlyParkers() {
         actions={
           <>
             {busy && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label="Saving" />}
-            <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add parker</Button>
+            <Button onClick={() => setAdding(true)}>Add parker</Button>
           </>
         }
       />
@@ -191,7 +191,7 @@ export default function MonthlyParkers() {
       {properties.length > 1 && (
         <div className="mb-5 flex flex-wrap gap-2">
           {properties.map((p) => (
-            <button key={p} onClick={() => setParams({ p })} className={clsx("rounded-full px-4 py-1.5 text-sm", p === property ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 ring-1 ring-inset ring-white/10 hover:bg-white/[0.08]")}>{p}</button>
+            <button key={p} onClick={() => setParams({ p })} className={clsx("rounded-md px-4 py-1.5 text-sm", p === property ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 ring-1 ring-inset ring-white/10 hover:bg-white/[0.08]")}>{p}</button>
           ))}
         </div>
       )}
@@ -216,8 +216,8 @@ export default function MonthlyParkers() {
         ].map((k) => (
           <Card key={k.label}>
             <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{k.label}</p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-white">{k.value}</p>
-            {k.sub && <p className="mt-1 text-xs text-slate-500">{k.sub}</p>}
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-white tabular-nums">{k.value}</p>
+            {k.sub && <p className="mt-1 text-xs text-slate-500 tabular-nums">{k.sub}</p>}
           </Card>
         ))}
       </div>
@@ -229,9 +229,9 @@ export default function MonthlyParkers() {
               <button
                 key={f.key}
                 onClick={() => setFilter(f.key)}
-                className={clsx("rounded-full px-3 py-1 text-xs", filter === f.key ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]")}
+                className={clsx("rounded-md px-3 py-1 text-xs", filter === f.key ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]")}
               >
-                {f.label} <span className={filter === f.key ? "text-ink/70" : "text-slate-500"}>{counts[f.key]}</span>
+                {f.label} <span className={clsx("tabular-nums", filter === f.key ? "text-ink/70" : "text-slate-500")}>{counts[f.key]}</span>
               </button>
             ))}
           </div>
@@ -263,8 +263,8 @@ export default function MonthlyParkers() {
                       <p className="text-xs text-slate-500">{[row?.parker_code, p.company].filter(Boolean).join(" · ")}</p>
                       {isInactive(p) && <Badge className="mt-1" tone="neutral">{p.status}</Badge>}
                     </td>
-                    <td className="px-3 py-3 text-xs text-slate-300">{p.vehicle ?? "—"}<span className="block text-slate-500">{p.plate ?? ""}</span></td>
-                    <td className="px-3 py-3 text-xs text-slate-300">{p.spaceType ?? "—"}<span className="block text-slate-500">{p.rate ? `${money(p.rate)}/mo` : ""}{p.end ? ` · ends ${fmtDay(p.end)}` : ""}</span></td>
+                    <td className="px-3 py-3 text-xs text-slate-300">{p.vehicle ?? "-"}<span className="block text-slate-500">{p.plate ?? ""}</span></td>
+                    <td className="px-3 py-3 text-xs text-slate-300">{p.spaceType ?? "-"}<span className="block text-slate-500 tabular-nums">{p.rate ? `${money(p.rate)}/mo` : ""}{p.end ? ` · ends ${fmtDay(p.end)}` : ""}</span></td>
                     <td className="max-w-md px-3 py-3">
                       {p.flags.length ? (
                         <div className="space-y-1.5">
@@ -279,7 +279,7 @@ export default function MonthlyParkers() {
                         <span className="flex items-center gap-1 text-xs text-emerald-300/80"><CheckCircle2 className="h-3.5 w-3.5" /> In good standing</span>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right font-medium text-white">{p.balance ? money(p.balance) : "—"}</td>
+                    <td className="px-3 py-3 text-right font-medium text-white tabular-nums">{p.balance ? money(p.balance) : "-"}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
                         {p.balance > 0 && row && (

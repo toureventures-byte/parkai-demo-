@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Sparkles, Send, UploadCloud, AlertTriangle } from "lucide-react";
+import { Send, AlertTriangle } from "lucide-react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
@@ -102,11 +102,11 @@ export default function AIAssistant() {
   if (!reports.length) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center">
-        <Sparkles className="mx-auto h-10 w-10 text-electric-400" />
+        <img src="/parkgrid-mark.png" alt="ParkGrid" className="mx-auto h-10 w-10 object-contain" />
         <h1 className="mt-4 text-xl font-semibold text-white">Ask ParkGrid needs data to answer from</h1>
         <p className="mt-2 text-sm text-slate-400">Upload your exports first. Then ask anything about revenue, cash, comps, tickets or monthly parkers.</p>
-        <Link to="/app/data" className="mt-6 inline-flex items-center gap-2 rounded bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
-          <UploadCloud className="h-4 w-4" /> Upload data
+        <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
+          Upload data
         </Link>
       </div>
     );
@@ -131,7 +131,7 @@ export default function AIAssistant() {
           {messages.length === 0 && (
             <div className="flex justify-start">
               <div className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-electric-500/15">
-                <Sparkles className="h-4 w-4 text-electric-300" />
+                <img src="/parkgrid-mark.png" alt="" className="h-4 w-4 object-contain" />
               </div>
               <div className="max-w-[75%] rounded-2xl rounded-tl-sm border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-slate-200">
                 I've read {reports.length === 1 ? "this property's" : `all ${reports.length} properties'`} data. Ask me what changed, what's missing, or who owes what.
@@ -142,7 +142,7 @@ export default function AIAssistant() {
             <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               {m.role === "assistant" && (
                 <div className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-electric-500/15">
-                  <Sparkles className="h-4 w-4 text-electric-300" />
+                  <img src="/parkgrid-mark.png" alt="" className="h-4 w-4 object-contain" />
                 </div>
               )}
               <div
@@ -159,7 +159,7 @@ export default function AIAssistant() {
           {typing && (
             <div className="flex justify-start">
               <div className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-electric-500/15">
-                <Sparkles className="h-4 w-4 text-electric-300" />
+                <img src="/parkgrid-mark.png" alt="" className="h-4 w-4 object-contain" />
               </div>
               <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-white/[0.06] bg-white/[0.03] px-4 py-3.5">
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.3s]" />
@@ -176,9 +176,8 @@ export default function AIAssistant() {
               <button
                 key={p}
                 onClick={() => void send(p)}
-                className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-left text-xs text-slate-300 transition-colors hover:border-electric-500/30 hover:bg-white/[0.04]"
+                className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-left text-xs text-slate-300 transition-colors hover:border-electric-500/30 hover:bg-white/[0.04]"
               >
-                <Sparkles className="h-4 w-4 shrink-0 text-electric-400" />
                 {p}
               </button>
             ))}
@@ -205,7 +204,7 @@ export default function AIAssistant() {
             type="submit"
             disabled={typing}
             aria-label="Send"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-electric-200 text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-50"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-electric-200 text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
           </button>

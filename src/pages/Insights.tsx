@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BarChart, Bar, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
-import { Download, Sparkles, UploadCloud, Loader2, AlertTriangle, MessageSquare, FileSpreadsheet } from "lucide-react";
+import { Loader2, AlertTriangle, FileSpreadsheet } from "lucide-react";
 import clsx from "clsx";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
@@ -92,7 +92,6 @@ function SummaryCard({ property }: { property: string }) {
   return (
     <Card className="border-electric-500/20 bg-electric-500/[0.04]">
       <div className="mb-3 flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-electric-400" />
         <h3 className="text-sm font-semibold text-white">3 things to look at this week</h3>
         {s?.loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
         {s && !s.loading && <span className="ml-auto text-[11px] text-slate-500">{s.by === "ai" ? "Written by ParkGrid AI" : "From the audit"}</span>}
@@ -100,7 +99,7 @@ function SummaryCard({ property }: { property: string }) {
       <ol className="space-y-2">
         {lines.slice(0, 3).map((l, i) => (
           <li key={i} className="flex gap-3 text-sm text-slate-200">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-electric-500/15 text-[11px] font-semibold text-electric-300">{i + 1}</span>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-electric-500/15 text-[11px] font-semibold text-electric-300 tabular-nums">{i + 1}</span>
             <span>{l}</span>
           </li>
         ))}
@@ -126,7 +125,7 @@ function Findings({ report }: { report: PropertyReport }) {
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                 <Badge tone={SEVERITY_TONE[f.severity]} dot>{SEVERITY_LABEL[f.severity]}</Badge>
                 <span className="mt-1 text-xs uppercase tracking-wide text-slate-500">{f.category}</span>
-                {f.amount ? <span className="ml-auto mt-0.5 text-sm font-semibold text-white">{money(f.amount)}</span> : null}
+                {f.amount ? <span className="ml-auto mt-0.5 text-sm font-semibold text-white tabular-nums">{money(f.amount)}</span> : null}
               </div>
               <p className="mt-2 text-sm font-medium text-white">{f.title}</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-400">{f.detail}</p>
@@ -170,7 +169,7 @@ function MonthlyFlags({ report }: { report: PropertyReport }) {
                   <div className="flex flex-wrap gap-1">{p.flags.map((f) => <Badge key={f.code} tone={SEVERITY_TONE[f.severity]}>{f.label}</Badge>)}</div>
                 </td>
                 <td className="px-3 py-3 text-xs leading-relaxed text-slate-400">{p.flags.map((f) => f.reason).join(" ")}</td>
-                <td className="px-5 py-3 text-right font-medium text-white">{p.balance ? money(p.balance) : "—"}</td>
+                <td className="px-5 py-3 text-right font-medium text-white tabular-nums">{p.balance ? money(p.balance) : "-"}</td>
               </tr>
             ))}
           </tbody>
@@ -192,8 +191,8 @@ export default function Insights() {
         <FileSpreadsheet className="mx-auto h-10 w-10 text-electric-400" />
         <h1 className="mt-4 text-xl font-semibold text-white">No data yet</h1>
         <p className="mt-2 text-sm text-slate-400">Upload a ticket export, PARCS file, daily report or monthly roster, and ParkGrid builds the dashboard and audit here.</p>
-        <Link to="/app/data" className="mt-6 inline-flex items-center gap-2 rounded bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
-          <UploadCloud className="h-4 w-4" /> Upload data
+        <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
+          Upload data
         </Link>
       </div>
     );
@@ -217,11 +216,11 @@ export default function Insights() {
         description={[fmtPeriod(current.period), current.monthly ? `as of ${fmtDay(current.asOf)}` : ""].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Link to="/app/assistant" className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.06] px-3 py-2 text-xs font-medium text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]">
-              <MessageSquare className="h-3.5 w-3.5" /> Ask ParkGrid
+            <Link to="/app/assistant" className="inline-flex items-center rounded-lg bg-white/[0.06] px-3 py-2 text-xs font-medium text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]">
+              Ask ParkGrid
             </Link>
             <Button size="sm" onClick={() => void download()} disabled={downloading}>
-              {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download report
+              {downloading && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Download report
             </Button>
           </>
         }
@@ -234,7 +233,7 @@ export default function Insights() {
               key={r.property}
               onClick={() => setParams({ p: r.property })}
               className={clsx(
-                "rounded-full px-4 py-1.5 text-sm transition-colors",
+                "rounded-md px-4 py-1.5 text-sm transition-colors",
                 r.property === current.property ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 ring-1 ring-inset ring-white/10 hover:bg-white/[0.08]",
               )}
             >
@@ -259,7 +258,7 @@ export default function Insights() {
             {current.kpis.slice(0, 12).map((k) => (
               <Card key={k.key + k.label}>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{k.label}</p>
-                <p className="mt-2 text-2xl font-semibold tracking-tight text-white">{fmtKpi(k)}</p>
+                <p className="mt-2 text-2xl font-semibold tracking-tight text-white tabular-nums">{fmtKpi(k)}</p>
                 {k.sub && <p className="mt-1 text-xs text-slate-500">{k.sub}</p>}
               </Card>
             ))}
@@ -282,11 +281,11 @@ export default function Insights() {
                         {r.note && <span className="block text-xs text-slate-500">{r.note}</span>}
                       </td>
                       {b.countLabel ? (
-                        <td className="py-2 text-right font-medium text-white">{r.transactions.toLocaleString()} <span className="text-xs font-normal text-slate-500">{b.countLabel}</span></td>
+                        <td className="py-2 text-right font-medium text-white tabular-nums">{r.transactions.toLocaleString()} <span className="text-xs font-normal text-slate-500">{b.countLabel}</span></td>
                       ) : (
                         <>
-                          <td className="py-2 pr-2 text-right text-xs text-slate-500">{r.transactions.toLocaleString()} tx</td>
-                          <td className="py-2 text-right font-medium text-white">{money(r.revenue)}</td>
+                          <td className="py-2 pr-2 text-right text-xs text-slate-500 tabular-nums">{r.transactions.toLocaleString()} tx</td>
+                          <td className="py-2 text-right font-medium text-white tabular-nums">{money(r.revenue)}</td>
                         </>
                       )}
                     </tr>

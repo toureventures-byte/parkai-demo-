@@ -58,7 +58,7 @@ export default function SetNewPassword() {
 
         {success ? (
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-6 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10">
               <CheckCircle2 className="h-6 w-6 text-emerald-400" />
             </div>
             <h2 className="mt-4 text-lg font-semibold text-white">Password Updated</h2>

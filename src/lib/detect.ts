@@ -183,7 +183,7 @@ export function guessProperty(fileName: string): string {
     if (keep.length && keep.length < words.length) return keep.join(" ");
   }
   const STOP = /\b(valet|tickets?|parcs|export|monthly|daily|activity|report|roster|payments?|transactions?|revenue|summary|data|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/i;
-  const parts = base.split(/_| — | - |\s+-\s+/).map((p) => p.replace(/[-]+/g, " ").trim()).filter(Boolean);
+  const parts = base.split(/_|\s+\u2014\s+|\s+-\s+/).map((p) => p.replace(/[-]+/g, " ").trim()).filter(Boolean);
   for (const p of parts) {
     if (/^\d+$/.test(p)) continue;
     const words = p.split(/\s+/);

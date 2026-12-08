@@ -44,14 +44,14 @@ const MONTHS: Record<string, number> = {
 };
 
 /**
- * Parse a date or date-time into a "naive" timestamp (ms, as if UTC) so that
- * the day shown in the file is the day we report — no time-zone shifts.
+ * Analyse une date ou date-heure en horodatage naif (ms, traite comme UTC)
+ * afin de conserver le jour exact du fichier sans decalage horaire.
  */
 export function toTimestamp(v: Cell): number | null {
   if (v === null || v === undefined || v === "") return null;
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.getTime();
   if (typeof v === "number") {
-    // Excel serial date (roughly years 1990–2100)
+    // Date serie Excel (annees 1990 a 2100 environ)
     if (v > 32000 && v < 75000) return Math.round((v - 25569) * 86400000);
     return null;
   }
@@ -130,8 +130,8 @@ export function fmtRange(days: string[]): string {
   const contiguous = daysBetween(a, b) === days.length - 1;
   if (contiguous) {
     return a.slice(0, 7) === b.slice(0, 7)
-      ? `${fmtDay(a)}–${+b.slice(8, 10)}`
-      : `${fmtDay(a)}–${fmtDay(b)}`;
+      ? `${fmtDay(a)}-${+b.slice(8, 10)}`
+      : `${fmtDay(a)}-${fmtDay(b)}`;
   }
   return days.map((d) => fmtDay(d)).join(", ");
 }

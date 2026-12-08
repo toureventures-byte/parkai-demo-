@@ -1,11 +1,10 @@
 import { Link } from "react-router-dom";
 import {
-  ArrowRight,
   UploadCloud,
   ShieldCheck,
   Building2,
   FileText,
-  Sparkles,
+  MessageSquare,
   BarChart3,
   CheckCircle2,
 } from "lucide-react";
@@ -30,7 +29,7 @@ const modules = [
     points: ["Past due with access still active", "Late this month and repeat late payers", "Partial payments", "Contracts ending in 30 days", "Mark paid, add and remove"],
   },
   {
-    icon: Sparkles,
+    icon: MessageSquare,
     name: "Ask ParkGrid",
     description: "Ask questions in plain English and get short, specific answers drawn only from your own data.",
     points: ["\"Is any cash missing?\"", "\"Why was revenue down last weekend?\"", "\"Who hasn't paid this month?\"", "\"Which attendant comps the most?\""],
@@ -56,8 +55,8 @@ export default function Landing() {
           </nav>
           <div className="flex items-center gap-3">
             <Link to="/login" className="text-sm font-medium text-slate-300 transition-colors hover:text-white">Sign in</Link>
-            <Link to="/login?mode=signup" className="inline-flex items-center gap-1.5 rounded bg-electric-200 px-4 py-2 text-sm font-medium text-ink shadow-glow transition-colors hover:bg-electric-100">
-              Try it free <ArrowRight className="h-3.5 w-3.5" />
+            <Link to="/login?mode=signup" className="inline-flex items-center rounded-lg bg-electric-200 px-4 py-2 text-sm font-medium text-ink shadow-glow transition-colors hover:bg-electric-100">
+              Try it free
             </Link>
           </div>
         </div>
@@ -73,10 +72,10 @@ export default function Landing() {
             lost revenue, and keeps your monthly parkers in line. Nothing to install.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-            <Link to="/login?mode=signup" className="inline-flex items-center gap-2 rounded bg-electric-200 px-6 py-3 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100">
-              Try it with sample data <ArrowRight className="h-4 w-4" />
+            <Link to="/login?mode=signup" className="inline-flex items-center rounded-lg bg-electric-200 px-6 py-3 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100">
+              Try it with sample data
             </Link>
-            <a href="#how" className="inline-flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-6 py-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.06]">
+            <a href="#how" className="inline-flex items-center rounded-lg border border-white/10 bg-white/[0.03] px-6 py-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.06]">
               How it works
             </a>
           </div>
@@ -86,14 +85,14 @@ export default function Landing() {
             <div className="relative rounded-2xl border border-white/10 bg-navy-800/80 p-5 shadow-2xl backdrop-blur">
               <div className="mb-4 flex items-center justify-between">
                 <p className="text-sm font-semibold text-white">Audit findings</p>
-                <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] text-slate-400">Sample data · 3 properties</span>
+                <span className="rounded-md bg-white/[0.05] px-2.5 py-1 text-[11px] text-slate-400">Sample data · 3 properties</span>
               </div>
               <ul className="divide-y divide-white/[0.05]">
                 {sampleFindings.map((f) => (
                   <li key={f.text} className="flex items-center gap-3 py-3">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${f.tone}`}>{f.label}</span>
+                    <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${f.tone}`}>{f.label}</span>
                     <span className="flex-1 text-sm text-slate-200">{f.text}</span>
-                    <span className="text-sm font-semibold text-white">{f.amount}</span>
+                    <span className="text-sm font-semibold text-white tabular-nums">{f.amount}</span>
                   </li>
                 ))}
               </ul>
@@ -112,7 +111,7 @@ export default function Landing() {
             {steps.map((s, i) => (
               <li key={s.title} className="rounded-2xl border border-white/[0.06] bg-navy-800/50 p-7">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-electric-500/15 text-sm font-semibold text-electric-300">{i + 1}</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-md bg-electric-500/15 text-sm font-semibold text-electric-300 tabular-nums">{i + 1}</span>
                   <s.icon className="h-5 w-5 text-electric-400" />
                 </div>
                 <h3 className="mt-5 text-lg font-semibold text-white">{s.title}</h3>
@@ -156,10 +155,10 @@ export default function Landing() {
             Create a free account, load the sample data in one click, or upload last month's exports from one of your locations.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link to="/login?mode=signup" className="inline-flex items-center gap-2 rounded bg-electric-200 px-6 py-3 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100">
-              Create a free account <ArrowRight className="h-4 w-4" />
+            <Link to="/login?mode=signup" className="inline-flex items-center rounded-lg bg-electric-200 px-6 py-3 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100">
+              Create a free account
             </Link>
-            <a href="https://getparkgrid.com" className="inline-flex items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-6 py-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.06]">
+            <a href="https://getparkgrid.com" className="inline-flex items-center rounded-lg border border-white/10 bg-white/[0.03] px-6 py-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.06]">
               Talk to us
             </a>
           </div>

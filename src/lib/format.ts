@@ -26,5 +26,5 @@ export function fmtPeriod(p: { start: string; end: string } | null): string {
   if (!p) return "";
   const f = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const days = Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000) + 1;
-  return `${f(p.start)} – ${f(p.end)} · ${days} days`;
+  return `${f(p.start)} - ${f(p.end)} · ${days} days`;
 }

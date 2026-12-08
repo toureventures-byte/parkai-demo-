@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { UploadCloud, FileSpreadsheet, FileText, Loader2, Trash2, ChevronDown, ChevronRight, CheckCircle2, AlertTriangle, ArrowRight, Sparkles } from "lucide-react";
+import { UploadCloud, FileSpreadsheet, FileText, Loader2, Trash2, ChevronDown, ChevronRight, CheckCircle2, AlertTriangle } from "lucide-react";
 import clsx from "clsx";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
@@ -44,7 +44,7 @@ function MappingTable({ ds }: { ds: Dataset }) {
                     onChange={(e) => setMapping(ds.id, f.key, e.target.value === "" ? null : Number(e.target.value))}
                     className="w-full min-w-[160px] rounded border border-white/10 bg-navy-900 px-2 py-1.5 text-slate-100 focus:border-electric-500/50 focus:outline-none"
                   >
-                    <option value="">— not in file —</option>
+                    <option value="">- not in file -</option>
                     {ds.headers.map((h, i) => (
                       <option key={i} value={i}>{h}</option>
                     ))}
@@ -53,7 +53,7 @@ function MappingTable({ ds }: { ds: Dataset }) {
                 <td className="py-2 text-slate-400">
                   {idx === null || idx === undefined
                     ? ""
-                    : ds.rows.slice(0, 3).map((r) => toText(r[idx]) || "—").join(" · ")}
+                    : ds.rows.slice(0, 3).map((r) => toText(r[idx]) || "-").join(" · ")}
                 </td>
               </tr>
             );
@@ -80,7 +80,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-white">{ds.source}</p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 tabular-nums">
             {ds.sheet !== "CSV" && `${ds.sheet} · `}{ds.rows.length.toLocaleString()} rows · {mappedCount} of {ds.headers.length} columns mapped
           </p>
         </div>
@@ -162,8 +162,8 @@ export default function UploadData() {
           <>
             <Button variant="ghost" size="sm" onClick={clearAll}>Clear all</Button>
             {usable.length > 0 && (
-              <Link to="/app/insights" className="inline-flex items-center gap-1.5 rounded bg-electric-200 px-4 py-2 text-sm font-medium text-ink shadow-glow hover:bg-electric-100">
-                View insights <ArrowRight className="h-3.5 w-3.5" />
+              <Link to="/app/insights" className="inline-flex items-center rounded-lg bg-electric-200 px-4 py-2 text-sm font-medium text-ink shadow-glow hover:bg-electric-100">
+                View insights
               </Link>
             )}
           </>
@@ -185,7 +185,7 @@ export default function UploadData() {
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <Button onClick={() => input.current?.click()}>Browse files</Button>
           <Button variant="secondary" onClick={() => void loadSample()}>
-            <Sparkles className="h-3.5 w-3.5" /> Load sample data
+            Load sample data
           </Button>
         </div>
         <input
@@ -233,8 +233,8 @@ export default function UploadData() {
           </div>
           {reports.length > 0 && (
             <div className="mt-6 flex justify-end">
-              <Link to="/app/insights" className="inline-flex items-center gap-2 rounded bg-electric-200 px-6 py-3 text-sm font-semibold text-ink shadow-glow hover:bg-electric-100">
-                See dashboards and audit for {reports.length} propert{reports.length > 1 ? "ies" : "y"} <ArrowRight className="h-4 w-4" />
+              <Link to="/app/insights" className="inline-flex items-center rounded-lg bg-electric-200 px-6 py-3 text-sm font-semibold text-ink shadow-glow hover:bg-electric-100">
+                See dashboards and audit for {reports.length} propert{reports.length > 1 ? "ies" : "y"}
               </Link>
             </div>
           )}
