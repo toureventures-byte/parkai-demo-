@@ -27,7 +27,7 @@ export async function saveFile(file: File): Promise<void> {
   try {
     await tx("readwrite", (s) => s.put(file, file.name));
   } catch {
-    /* storage unavailable (private window etc.) — fine, just no persistence */
+    /* Stockage indisponible (navigation privee, etc.) : aucune persistance locale */
   }
 }
 

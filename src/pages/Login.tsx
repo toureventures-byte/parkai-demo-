@@ -5,10 +5,8 @@ import {
   Loader2,
   ShieldCheck,
   FileSpreadsheet,
-  Sparkles,
+  MessageSquare,
   Building2,
-  KeyRound,
-  Lock,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -382,7 +380,7 @@ export default function Login() {
               style={{ maxWidth: `${googleButtonWidth}px` }}
             >
               {lastAuthProvider === "google" && (
-                <span className="absolute -top-2.5 right-2 z-10 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow-md border border-white/20 pointer-events-none select-none">
+                <span className="absolute -top-2.5 right-2 z-10 rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow-md border border-white/20 pointer-events-none select-none">
                   Last used
                 </span>
               )}
@@ -435,7 +433,7 @@ export default function Login() {
             </span>
           </div>
 
-          {/* Segmented Auth Tabs (Anti-Slop: structured rounded-lg, no pill buttons) */}
+          {/* Onglets segmentes (sans bouton pilule ni icone prefixee) */}
           <div className="mb-6 grid grid-cols-2 rounded-lg border border-white/[0.08] bg-white/[0.02] p-1">
             <button
               type="button"
@@ -443,13 +441,12 @@ export default function Login() {
                 setAuthTab("magic");
                 setError("");
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-md py-2 px-1 text-[11px] sm:text-xs font-medium transition-colors ${
+              className={`flex items-center justify-center rounded-md py-2 px-1 text-[11px] sm:text-xs font-medium transition-colors ${
                 authTab === "magic"
                   ? "bg-white/[0.10] text-white shadow-sm"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">Magic Link / OTP</span>
             </button>
             <button
@@ -458,13 +455,12 @@ export default function Login() {
                 setAuthTab("password");
                 setError("");
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-md py-2 px-1 text-[11px] sm:text-xs font-medium transition-colors ${
+              className={`flex items-center justify-center rounded-md py-2 px-1 text-[11px] sm:text-xs font-medium transition-colors ${
                 authTab === "password"
                   ? "bg-white/[0.10] text-white shadow-sm"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              <Lock className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">Email & Password</span>
             </button>
           </div>
@@ -724,7 +720,7 @@ export default function Login() {
                 value: "Roster, late payments and renewals, flagged by AI",
               },
               {
-                icon: Sparkles,
+                icon: MessageSquare,
                 label: "Ask ParkGrid",
                 value: "Plain-English answers from your own data",
               },
