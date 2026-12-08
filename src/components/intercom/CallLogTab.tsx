@@ -59,6 +59,14 @@ export function CallLogTab({
   const [reloadTick, setReloadTick] = useState(0);
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
 
+  const [prevFacilityId, setPrevFacilityId] = useState(facilityId);
+  if (facilityId !== prevFacilityId) {
+    setPrevFacilityId(facilityId);
+    setPage(1);
+    setLaneFilter("");
+    setSelectedCallId(null);
+  }
+
   // Temporise la recherche textuelle pour eviter les requetes redondantes a chaque frappe.
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -67,13 +75,6 @@ export function CallLogTab({
     }, 250);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
-
-  // Reinitialise la selection et la pagination lors d'un changement de propriete.
-  useEffect(() => {
-    setPage(1);
-    setLaneFilter("");
-    setSelectedCallId(null);
-  }, [facilityId]);
 
   useEffect(() => {
     let cancelled = false;

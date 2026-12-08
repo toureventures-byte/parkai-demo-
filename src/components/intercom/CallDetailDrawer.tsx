@@ -147,7 +147,10 @@ function CallAudioPlayer({
       el.pause();
       setIsPlaying(false);
     } else {
-      void el.play().then(() => setIsPlaying(true)).catch(() => setAudioError(true));
+      void el.play().then(() => setIsPlaying(true)).catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setAudioError(true);
+      });
     }
   };
 

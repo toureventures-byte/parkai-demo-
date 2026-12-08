@@ -114,10 +114,7 @@ export function formatHumanApiError(
     if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
       return "Unable to reach the server. Check your connection and try again.";
     }
-    if (/422|500|502|503|401|403|404|syntaxerror|json/i.test(error.message)) {
-      return fallback;
-    }
-    return error.message;
+    return fallback;
   }
 
   return fallback;
