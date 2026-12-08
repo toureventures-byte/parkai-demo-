@@ -2,12 +2,17 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session } from "@supabase/supabase-js";
 import { supabase, hasBackend } from "../lib/supabase";
 import {
+  ApiError,
+  getMe,
   getStoredAccessToken,
+  getStoredOrgId,
   getStoredUser,
+  setStoredOrgId,
   clearAuthSession,
   logoutBackend,
   type AuthUser,
 } from "../lib/backendApi";
+import { formatRoleLabel, type OrgRole } from "../lib/intercomTypes";
 
 interface AuthState {
   /** "django" = Django Ninja API; "supabase" = real supabase; "demo" = demo login. */
@@ -18,6 +23,8 @@ interface AuthState {
   email: string;
   userName: string;
   userRole: string;
+  activeOrgId: string | null;
+  canEditIntercom: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (input: { email: string; password: string; fullName: string; company: string }) => Promise<{ needsConfirmation: boolean }>;
   resetPassword: (email: string) => Promise<void>;
@@ -41,12 +48,23 @@ function friendly(message: string): string {
   return message;
 }
 
+const VALID_ORG_ROLES = new Set<OrgRole>(["OWNER", "MANAGER", "AUDITOR", "VIEWER"]);
+
+/** Normalise un role brut retourne par /auth/me vers l'enum ferme OrgRole. */
+function normalizeOrgRole(role?: string | null): OrgRole | null {
+  if (!role) return null;
+  const upper = role.trim().toUpperCase() as OrgRole;
+  return VALID_ORG_ROLES.has(upper) ? upper : null;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!hasBackend);
   const [recovering, setRecovering] = useState(false);
   const [backendUser, setBackendUser] = useState<AuthUser | null>(() => getStoredUser());
   const [backendToken, setBackendToken] = useState<string | null>(() => getStoredAccessToken());
+  const [activeOrgId, setActiveOrgId] = useState<string | null>(() => getStoredOrgId());
+  const [rawRole, setRawRole] = useState<OrgRole | null>(null);
   const [demoAuthed, setDemoAuthed] = useState(() => {
     try {
       return sessionStorage.getItem(DEMO_KEY) === "true";
@@ -58,13 +76,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const syncBackendSession = () => {
     const token = getStoredAccessToken();
     const user = getStoredUser();
+    const orgId = getStoredOrgId();
     setBackendToken(token);
     setBackendUser(user);
+    setActiveOrgId(orgId);
+    if (!token) {
+      setRawRole(null);
+    }
     if (token) {
       sessionStorage.setItem(DEMO_KEY, "true");
       setDemoAuthed(true);
     }
   };
+
+  // Hydrate le role metier reel et l'organisation active depuis /auth/me des qu'un jeton Django est present.
+  useEffect(() => {
+    if (!backendToken) {
+      setRawRole(null);
+      return;
+    }
+
+    let cancelled = false;
+    void getMe()
+      .then((me) => {
+        if (cancelled) return;
+        setBackendUser({
+          id: me.id,
+          email: me.email,
+          full_name: me.full_name,
+        });
+        const storedOrg = getStoredOrgId();
+        const orgId =
+          me.active_organization?.id ??
+          storedOrg ??
+          me.memberships[0]?.organization_id ??
+          null;
+        if (orgId) {
+          setStoredOrgId(orgId);
+          setActiveOrgId(orgId);
+        }
+        const matchedMembership = orgId
+          ? me.memberships.find((m) => m.organization_id === orgId)
+          : undefined;
+        const resolvedRole = normalizeOrgRole(
+          me.active_organization?.role ?? matchedMembership?.role ?? me.memberships[0]?.role,
+        );
+        setRawRole(resolvedRole);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthSession();
+          setBackendToken(null);
+          setBackendUser(null);
+          setActiveOrgId(null);
+          setRawRole(null);
+          setDemoAuthed(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [backendToken]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -83,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const isDjangoAuthed = Boolean(backendToken);
   const isSupabaseAuthed = Boolean(session);
+  const canEditIntercom = isDjangoAuthed && (rawRole === "OWNER" || rawRole === "MANAGER");
 
   const value: AuthState = isDjangoAuthed
     ? {
@@ -92,7 +167,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         userId: backendUser?.id ?? "1",
         email: backendUser?.email ?? "operator@getparkgrid.com",
         userName: backendUser?.full_name || backendUser?.email?.split("@")[0] || "Operator",
-        userRole: "Owner",
+        userRole: formatRoleLabel(rawRole),
+        activeOrgId,
+        canEditIntercom,
         signIn: async () => {},
         signUp: async () => ({ needsConfirmation: false }),
         resetPassword: async () => {},
@@ -100,6 +177,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await logoutBackend();
           setBackendToken(null);
           setBackendUser(null);
+          setActiveOrgId(null);
+          setRawRole(null);
           setDemoAuthed(false);
           if (supabase) await supabase.auth.signOut();
         },
@@ -116,6 +195,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: session?.user.email ?? (demoAuthed ? "demo@getparkgrid.com" : ""),
         userName: meta.full_name || session?.user.email?.split("@")[0] || (demoAuthed ? "Demo Operator" : ""),
         userRole: meta.company || (demoAuthed ? "Demo account" : "Operator"),
+        activeOrgId: null,
+        canEditIntercom: false,
         signIn: async (email, password) => {
           const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password });
           if (error) throw new Error(friendly(error.message));
@@ -156,6 +237,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: "demo@getparkgrid.com",
         userName: "Demo Operator",
         userRole: "Demo account",
+        activeOrgId: null,
+        canEditIntercom: false,
         signIn: async () => {
           sessionStorage.setItem(DEMO_KEY, "true");
           setDemoAuthed(true);

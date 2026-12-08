@@ -7,9 +7,9 @@ const tones = {
   success: "bg-emerald-500/10 text-emerald-300 ring-1 ring-inset ring-emerald-500/25",
   warning: "bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/25",
   critical: "bg-rose-500/10 text-rose-300 ring-1 ring-inset ring-rose-500/25",
-  violet: "bg-violet-500/10 text-violet-300 ring-1 ring-inset ring-violet-500/25",
 };
 
+/** Badge architectural a coins arrondis moderes (coins 6px, sans forme pilule). */
 export function Badge({
   children,
   tone = "neutral",
@@ -24,7 +24,7 @@ export function Badge({
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium",
         tones[tone],
         className,
       )}
@@ -32,12 +32,11 @@ export function Badge({
       {dot && (
         <span
           className={clsx(
-            "h-1.5 w-1.5 rounded-full",
+            "h-1.5 w-1.5 shrink-0 rounded-full",
             tone === "success" && "bg-emerald-400",
             tone === "warning" && "bg-amber-400",
             tone === "critical" && "bg-rose-400",
             tone === "electric" && "bg-electric-400",
-            tone === "violet" && "bg-violet-400",
             tone === "neutral" && "bg-slate-400",
           )}
         />

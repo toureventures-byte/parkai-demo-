@@ -2,6 +2,126 @@
  * Client API TypeScript pour la connexion au backend Django Ninja de ParkGrid.
  * Gere l'isolation multi-tenant fail-closed et l'authentification B2B SaaS 2026.
  */
+import type {
+  IntercomCallDetail,
+  IntercomCallsPage,
+  IntercomCallsQuery,
+  IntercomLane,
+  IntercomLaneCreate,
+  IntercomLaneUpdate,
+  IntercomPolicy,
+  IntercomPolicyUpdate,
+} from "./intercomTypes";
+
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+  code?: string;
+
+  constructor(status: number, detail: string, code?: string) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+    this.code = code;
+  }
+}
+
+/** Extrait un message d'erreur structure sans exposer de trace technique brute. */
+async function parseApiError(res: Response, fallbackMessage: string): Promise<ApiError> {
+  const payload = await res.json().catch(() => null);
+  let detail = fallbackMessage;
+  let code: string | undefined;
+
+  if (payload && typeof payload === "object") {
+    const obj = payload as Record<string, unknown>;
+    if (typeof obj.detail === "string" && obj.detail.trim()) {
+      detail = obj.detail.trim();
+    } else if (Array.isArray(obj.detail) && obj.detail.length > 0) {
+      const first = obj.detail[0] as Record<string, unknown> | undefined;
+      const loc = Array.isArray(first?.loc) ? first.loc.map(String).join(".") : "";
+      const msg = typeof first?.msg === "string" ? first.msg : "";
+      const combined = [loc, msg].filter(Boolean).join(": ");
+      if (combined) {
+        detail = combined;
+      }
+    } else if (typeof obj.message === "string" && obj.message.trim()) {
+      detail = obj.message.trim();
+    }
+    if (typeof obj.code === "string") {
+      code = obj.code;
+    }
+  }
+
+  return new ApiError(res.status, detail, code);
+}
+
+/** Traduit toute erreur API ou reseau en message clair en anglais US sans jargon technique (TR-134). */
+export function formatHumanApiError(
+  error: unknown,
+  fallback = "Something went wrong. Please try again.",
+): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return "Your session has expired. Please sign in again.";
+    }
+    if (error.status === 403) {
+      return "You do not have permission to view or update these settings.";
+    }
+    if (error.status === 404) {
+      return "The requested property or record could not be found.";
+    }
+    if (error.status === 409) {
+      if (/lane_code|code/i.test(error.detail)) {
+        return "This lane code is already used on this property.";
+      }
+      if (/sip|did|routing/i.test(error.detail)) {
+        return "This SIP phone number and extension are already assigned to an active lane.";
+      }
+      return "This update conflicts with an existing record.";
+    }
+    if (error.status === 422 || error.status === 400) {
+      if (/transfer_phone_number|transfer/i.test(error.detail)) {
+        return "Enter a valid E.164 transfer phone number (for example, +13055550100).";
+      }
+      if (/sip_did/i.test(error.detail)) {
+        return "Enter a valid E.164 SIP phone number (for example, +13055550190).";
+      }
+      if (/parcs_timeout_ms|timeout/i.test(error.detail)) {
+        return "Gate hardware timeout must be between 1,000 and 5,000 ms.";
+      }
+      if (/daily_auto_open_cap|cap/i.test(error.detail)) {
+        return "Daily auto-open cap must be 0 or higher.";
+      }
+      if (/secret|password|token|api_key/i.test(error.detail)) {
+        return "Partner credentials cannot be stored in lane settings.";
+      }
+      return "Please check the form fields and try again.";
+    }
+    if (error.status === 429) {
+      return "Too many requests right now. Wait a moment and try again.";
+    }
+    if (error.status >= 500) {
+      return "The server could not complete this request right now. Please try again.";
+    }
+  }
+
+  if (error instanceof TypeError && /fetch|network|failed/i.test(error.message)) {
+    return "Unable to reach the server. Check your connection and try again.";
+  }
+
+  if (error instanceof Error && error.message) {
+    if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
+      return "Unable to reach the server. Check your connection and try again.";
+    }
+    if (/422|500|502|503|401|403|404|syntaxerror|json/i.test(error.message)) {
+      return fallback;
+    }
+    return error.message;
+  }
+
+  return fallback;
+}
 
 export const DEMO_ORG_ID = "a0000000-0000-0000-0000-000000000001";
 const API_BASE =
@@ -138,6 +258,15 @@ export function getStoredOrgId(): string | null {
     return localStorage.getItem(ACTIVE_ORG_KEY);
   } catch {
     return null;
+  }
+}
+
+/** Met a jour l'identifiant d'organisation actif en stockage local. */
+export function setStoredOrgId(orgId: string): void {
+  try {
+    localStorage.setItem(ACTIVE_ORG_KEY, orgId);
+  } catch {
+    // Stockage local indisponible
   }
 }
 
@@ -340,8 +469,7 @@ export async function resetPassword(token: string, new_password: string): Promis
 export async function getMe(): Promise<UserMeResponse> {
   const res = await authFetch("/auth/me");
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Failed to fetch profile (${res.status})`);
+    throw await parseApiError(res, "Unable to load your account profile.");
   }
   return await res.json();
 }
@@ -392,7 +520,9 @@ export async function checkBackendHealth(): Promise<{ status: string; version: s
 
 export async function fetchFacilities(orgId?: string): Promise<BackendFacility[]> {
   const res = await authFetch("/facilities", {}, orgId);
-  if (!res.ok) throw new Error(`Failed to fetch facilities: ${res.statusText}`);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load properties.");
+  }
   return await res.json();
 }
 
@@ -484,4 +614,152 @@ export async function fetchFacilitySummary(
     throw new Error(err.detail || `Summary request failed: ${res.status}`);
   }
   return await res.json();
+}
+
+/** Recupere la politique Voice AI Intercom d'une propriete. */
+export async function fetchIntercomPolicy(
+  facilityId: string,
+  orgId?: string,
+): Promise<IntercomPolicy> {
+  const res = await authFetch(`/facilities/${encodeURIComponent(facilityId)}/intercom/policy`, {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load intercom policy.");
+  }
+  return await res.json();
+}
+
+/** Met a jour la politique Voice AI Intercom d'une propriete (Owner/Manager). */
+export async function updateIntercomPolicy(
+  facilityId: string,
+  payload: IntercomPolicyUpdate,
+  orgId?: string,
+): Promise<IntercomPolicy> {
+  const res = await authFetch(
+    `/facilities/${encodeURIComponent(facilityId)}/intercom/policy`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+    orgId,
+    { "Content-Type": "application/json" },
+  );
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to save intercom policy.");
+  }
+  return await res.json();
+}
+
+/** Liste les voies Intercom configurees pour une propriete. */
+export async function fetchIntercomLanes(
+  facilityId: string,
+  orgId?: string,
+): Promise<IntercomLane[]> {
+  const res = await authFetch(`/facilities/${encodeURIComponent(facilityId)}/intercom/lanes`, {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load intercom lanes.");
+  }
+  return await res.json();
+}
+
+/** Cree une nouvelle voie Intercom et son routage SIP/PARCS. */
+export async function createIntercomLane(
+  facilityId: string,
+  payload: IntercomLaneCreate,
+  orgId?: string,
+): Promise<IntercomLane> {
+  const res = await authFetch(
+    `/facilities/${encodeURIComponent(facilityId)}/intercom/lanes`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    orgId,
+    { "Content-Type": "application/json" },
+  );
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to create intercom lane.");
+  }
+  return await res.json();
+}
+
+/** Modifie une voie Intercom existante (activation, routage SIP ou controleur PARCS). */
+export async function updateIntercomLane(
+  facilityId: string,
+  laneId: string,
+  payload: IntercomLaneUpdate,
+  orgId?: string,
+): Promise<IntercomLane> {
+  const res = await authFetch(
+    `/facilities/${encodeURIComponent(facilityId)}/intercom/lanes/${encodeURIComponent(laneId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+    orgId,
+    { "Content-Type": "application/json" },
+  );
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to update intercom lane.");
+  }
+  return await res.json();
+}
+
+/** Recupere le journal pagine des appels Voice AI avec filtres et statistiques du jour. */
+export async function fetchIntercomCalls(
+  facilityId: string,
+  query: IntercomCallsQuery = {},
+  orgId?: string,
+): Promise<IntercomCallsPage> {
+  const params = new URLSearchParams();
+  if (query.range) params.set("range", query.range);
+  if (query.lane_id) params.set("lane_id", query.lane_id);
+  if (query.motif) params.set("motif", query.motif);
+  if (query.decision) params.set("decision", query.decision);
+  if (query.q && query.q.trim()) params.set("q", query.q.trim());
+  if (query.page && query.page > 0) params.set("page", String(query.page));
+  if (query.page_size && query.page_size > 0) {
+    params.set("page_size", String(Math.min(25, query.page_size)));
+  }
+  const qs = params.toString();
+  const path = `/facilities/${encodeURIComponent(facilityId)}/intercom/calls${qs ? `?${qs}` : ""}`;
+  const res = await authFetch(path, {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load call history.");
+  }
+  return await res.json();
+}
+
+/** Recupere le detail complet d'un appel (transcription et disponibilite audio). */
+export async function fetchIntercomCallDetail(
+  facilityId: string,
+  callId: string,
+  orgId?: string,
+): Promise<IntercomCallDetail> {
+  const res = await authFetch(
+    `/facilities/${encodeURIComponent(facilityId)}/intercom/calls/${encodeURIComponent(callId)}`,
+    {},
+    orgId,
+  );
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load call details.");
+  }
+  return await res.json();
+}
+
+/** Telecharge le flux audio authentifie en Blob URL local (jamais de token en query string). */
+export async function fetchIntercomCallAudioBlobUrl(
+  facilityId: string,
+  callId: string,
+  orgId?: string,
+): Promise<string> {
+  const res = await authFetch(
+    `/facilities/${encodeURIComponent(facilityId)}/intercom/calls/${encodeURIComponent(callId)}/audio`,
+    {},
+    orgId,
+  );
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load audio recording.");
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
 }
