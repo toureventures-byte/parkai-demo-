@@ -145,7 +145,7 @@ export default function Login() {
 
   useEffect(() => {
     if (auth.isAuthenticated) {
-      navigate("/app/data", { replace: true });
+      navigate("/app", { replace: true });
     }
   }, [auth.isAuthenticated, navigate]);
 
@@ -157,7 +157,7 @@ export default function Login() {
       // Ignore
     }
     auth.login();
-    navigate("/app/data", { replace: true });
+    navigate("/app", { replace: true });
   }
 
   // Google Identity Services (GSI) Script & Initialization

@@ -46,7 +46,7 @@ export function Topbar() {
                 id="global-facility-select"
                 value={selectedFacilityId}
                 onChange={(e) => setSelectedFacilityId(e.target.value)}
-                className="min-h-[38px] max-w-[200px] truncate rounded-md border border-white/10 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-white/20 focus:border-electric-400 focus:outline-none sm:max-w-[260px] sm:text-sm"
+                className="min-h-[38px] w-full max-w-[155px] truncate rounded-md border border-white/10 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-white/20 focus:border-electric-400 focus:outline-none min-[390px]:max-w-[210px] sm:max-w-[260px] sm:text-sm"
               >
                 {facilities.map((facility) => (
                   <option key={facility.id} value={facility.id}>

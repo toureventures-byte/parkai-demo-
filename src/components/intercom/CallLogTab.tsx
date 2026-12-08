@@ -391,8 +391,8 @@ export function CallLogTab({
           </div>
         ) : (
           <>
-            {/* Tableau Desktop/Tablet : 6 colonnes max sur 2 niveaux, zero zebrage */}
-            <div className="hidden md:block">
+            {/* Tableau Desktop : 6 colonnes max sur 2 niveaux, zero zebrage */}
+            <div className="hidden lg:block">
               <table className="w-full table-fixed border-collapse text-left">
                 <thead>
                   <tr className="border-b border-white/[0.06] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -481,8 +481,8 @@ export function CallLogTab({
               </table>
             </div>
 
-            {/* Liste empilee Mobile (< 768px) : zero scroll horizontal */}
-            <div className="divide-y divide-white/[0.06] md:hidden">
+            {/* Liste empilee Mobile/Tablet (< 1024px) : zero scroll horizontal */}
+            <div className="divide-y divide-white/[0.06] lg:hidden">
               {items.map((call) => {
                 const meta = getDecisionMeta(call.decision);
                 return (
