@@ -29,7 +29,7 @@ export default function Terms() {
 
           <section>
             <h2 className="text-xl font-semibold text-white">
-              3. Operator Responsibilities and Call Recording Compliance
+              3. Operator Responsibilities, Call Recording Compliance, and Non-Emergency Notice
             </h2>
             <ul className="mt-3 list-disc space-y-2.5 pl-5">
               <li>
@@ -47,6 +47,13 @@ export default function Terms() {
                 responsible for ensuring compliance with all applicable federal, state, and local
                 wiretapping, eavesdropping, and two-party consent laws, including configuring clear
                 pre-recording audio announcements and on-site signage at each garage lane.
+              </li>
+              <li>
+                <strong className="font-medium text-white">No Emergency or 911 Service:</strong>{" "}
+                ParkGrid Voice is strictly an operational parking assistance tool and is not an
+                emergency dispatch or 911 service. It does not replace required emergency call
+                boxes, fire alarms, elevator phones, or direct police, fire, and medical emergency
+                systems on the property.
               </li>
             </ul>
           </section>
@@ -88,7 +95,7 @@ export default function Terms() {
 
           <section>
             <h2 className="text-xl font-semibold text-white">
-              7. Disclaimers and Limitation of Liability
+              7. Disclaimers, AI Limitations, and Limitation of Liability
             </h2>
             <p className="mt-3">
               Audit findings, revenue variance alerts, and ParkGrid Intelligence answers are
@@ -96,6 +103,12 @@ export default function Terms() {
               constitute formal financial audits or legal advice. To the maximum extent permitted by
               law, the Service is provided "as is" and "as available", without implied warranties of
               merchantability or fitness for a particular purpose.
+            </p>
+            <p className="mt-3">
+              AI-generated voice responses, call transcripts, and automated summaries may contain
+              inaccuracies, misinterpretations, or omissions caused by background noise, accents,
+              audio quality, or model limitations. ParkGrid Voice and ParkGrid Intelligence do not
+              replace operator judgment, escalation staff, or on-site operational supervision.
             </p>
             <p className="mt-3">
               To the maximum extent permitted by applicable law, neither ParkGrid LLC nor its
@@ -107,7 +120,21 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white">8. Suspension and Termination</h2>
+            <h2 className="text-xl font-semibold text-white">8. Indemnification</h2>
+            <p className="mt-3">
+              The Customer agrees to defend, indemnify, and hold harmless ParkGrid LLC, its
+              officers, employees, and suppliers from and against any third-party claims, class
+              actions, damages, fines, and reasonable legal fees arising out of: (a) the Customer's
+              failure to comply with applicable call recording, wiretapping, two-party consent
+              (including California Invasion of Privacy Act / CIPA), or telecommunications laws
+              (including TCPA); (b) missing or inaccurate on-site signage or pre-recording notices;
+              or (c) property rules, automated gate-opening policies, or instructions configured by
+              the Customer within the Service.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-white">9. Suspension and Termination</h2>
             <p className="mt-3">
               Either party may terminate an account or subscription upon notice in accordance with
               its commercial agreement. ParkGrid may suspend access immediately if an account poses
@@ -118,7 +145,7 @@ export default function Terms() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white">9. Contact</h2>
+            <h2 className="text-xl font-semibold text-white">10. Contact</h2>
             <p className="mt-3">
               Questions regarding these Terms of Service may be sent to:
             </p>

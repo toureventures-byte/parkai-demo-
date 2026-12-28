@@ -55,6 +55,10 @@ export default function Privacy() {
               adheres to the Google API Services User Data Policy, including the Limited Use
               requirements.
             </p>
+            <p className="mt-3">
+              Information obtained through Google APIs is never used to train, retrain, or improve
+              foundational or generalized artificial intelligence or machine learning models.
+            </p>
           </section>
 
           <section className="rounded-xl border border-electric-500/20 bg-navy-800/60 p-6">
@@ -83,8 +87,56 @@ export default function Privacy() {
           </section>
 
           <section>
+            <h2 className="text-xl font-semibold text-white">6. Third-Party Subprocessors</h2>
+            <p className="mt-3">
+              To deliver the Service reliably, ParkGrid LLC relies on carefully vetted third-party
+              subprocessors bound by contractual confidentiality and data protection obligations,
+              including:
+            </p>
+            <ul className="mt-3 list-disc space-y-2.5 pl-5">
+              <li>
+                <strong className="font-medium text-white">Cloud Infrastructure and Hosting:</strong>{" "}
+                Secure application servers, managed databases, and encrypted storage.
+              </li>
+              <li>
+                <strong className="font-medium text-white">VoIP and Telephony Carriers:</strong>{" "}
+                SIP trunking and telephone routing used to receive and forward intercom calls.
+              </li>
+              <li>
+                <strong className="font-medium text-white">
+                  Speech Recognition, Voice Synthesis, and AI Providers:
+                </strong>{" "}
+                Real-time transcription, natural voice generation, and language processing used
+                solely to execute immediate call flows and ParkGrid Intelligence queries.
+              </li>
+              <li>
+                <strong className="font-medium text-white">Transactional Email Services:</strong>{" "}
+                Delivery of login verification codes, password reset messages, and operational
+                notifications.
+              </li>
+            </ul>
+          </section>
+
+          <section>
             <h2 className="text-xl font-semibold text-white">
-              6. Multi-Tenant Isolation and Encryption in Transit
+              7. US State Privacy (CCPA/CPRA) and No Biometric Voiceprints
+            </h2>
+            <p className="mt-3">
+              For purposes of the California Consumer Privacy Act as amended by the California
+              Privacy Rights Act (CCPA/CPRA) and similar US state privacy laws, ParkGrid LLC acts
+              as a "Service Provider" processing personal information solely on behalf of the
+              Customer. We do not sell personal information, and we do not share personal
+              information for cross-context behavioral advertising.
+            </p>
+            <p className="mt-3">
+              ParkGrid Voice does not create, extract, store, or sell biometric voiceprints or
+              speaker-identification templates from caller audio.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-white">
+              8. Multi-Tenant Isolation and Encryption in Transit
             </h2>
             <p className="mt-3">
               Each operator organization is logically isolated in our backend so users can access
@@ -95,7 +147,7 @@ export default function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white">7. Data Retention and Deletion</h2>
+            <h2 className="text-xl font-semibold text-white">9. Data Retention and Deletion</h2>
             <p className="mt-3">
               We retain account details, uploaded operational exports, and intercom call logs for as
               long as your organization account remains active or as required to deliver the
@@ -107,7 +159,7 @@ export default function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white">8. Your Rights</h2>
+            <h2 className="text-xl font-semibold text-white">10. Your Rights</h2>
             <p className="mt-3">
               Depending on your jurisdiction, you may request access to, correction of, portability
               of, or deletion of your personal information, or revoke Google Sign-In authorization
@@ -117,7 +169,7 @@ export default function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white">9. Updates and Contact</h2>
+            <h2 className="text-xl font-semibold text-white">11. Updates and Contact</h2>
             <p className="mt-3">
               We may update this Privacy Policy from time to time and will revise the "Last
               updated" date at the top of this page. For privacy questions or data requests, contact:
