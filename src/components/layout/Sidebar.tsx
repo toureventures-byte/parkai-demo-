@@ -16,17 +16,17 @@ const navSections = [
   {
     label: "Operations",
     items: [
-      { to: "/app/intercom", mobileLabel: "Voice", label: "Voice AI", icon: PhoneCall },
-      { to: "/app/voice-demo", mobileLabel: "Demo", label: "Voice AI demo", icon: Headset },
-      { to: "/app/monthly", mobileLabel: "Monthly", label: "Monthly parkers", icon: Building2 },
+      { to: "/app/intercom", mobileLabel: "Voice", label: "ParkGrid Voice", icon: PhoneCall },
+      { to: "/app/voice-demo", mobileLabel: "Demo", label: "Voice demo", icon: Headset },
+      { to: "/app/monthly", mobileLabel: "Monthly", label: "ParkGrid Monthly", icon: Building2 },
     ],
   },
   {
-    label: "Audit & Data",
+    label: "Intelligence & Audit",
     items: [
-      { to: "/app/insights", mobileLabel: "Insights", label: "Insights & audit", icon: BarChart3 },
+      { to: "/app/insights", mobileLabel: "Audit", label: "ParkGrid Audit", icon: BarChart3 },
       { to: "/app/data", mobileLabel: "Upload", label: "Upload data", icon: UploadCloud },
-      { to: "/app/assistant", mobileLabel: "Ask", label: "Ask ParkGrid", icon: MessageSquare },
+      { to: "/app/assistant", mobileLabel: "Intel", label: "ParkGrid Intelligence", icon: MessageSquare },
     ],
   },
 ];
@@ -126,7 +126,7 @@ export function Sidebar() {
   );
 }
 
-/** Barre de navigation basse fixe sur mobile (< 768px) a 5 entrees textuelles compactes (TR-025). */
+/** Barre de navigation basse fixe sur mobile (< 768px) a 6 entrees textuelles compactes (TR-025). */
 export function MobileBottomNav() {
   const { search } = useLocation();
   const facilityParam = new URLSearchParams(search).get("facility");
@@ -135,7 +135,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 border-t border-white/10 bg-navy-950 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-6 border-t border-white/10 bg-navy-950 md:hidden"
     >
       {mobileItems.map((item) => (
         <NavLink
@@ -143,7 +143,7 @@ export function MobileBottomNav() {
           to={`${item.to}${suffix}`}
           className={({ isActive }) =>
             clsx(
-              "relative flex min-h-[44px] items-center justify-center px-1 text-center text-[11px] font-medium transition-colors min-[360px]:text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-electric-400",
+              "relative flex min-h-[44px] items-center justify-center px-0.5 text-center text-[10px] font-medium transition-colors min-[390px]:text-[11px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-electric-400",
               isActive ? "text-white" : "text-slate-400 hover:text-slate-200",
             )
           }
@@ -153,7 +153,7 @@ export function MobileBottomNav() {
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-3 top-0 h-0.5 rounded-sm bg-electric-400"
+                  className="absolute inset-x-2 top-0 h-0.5 rounded-sm bg-electric-400"
                 />
               )}
               <span className="truncate">{item.mobileLabel}</span>

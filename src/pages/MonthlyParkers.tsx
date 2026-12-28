@@ -161,7 +161,10 @@ export default function MonthlyParkers() {
     return (
       <div className="mx-auto max-w-xl py-16 text-center">
         <Users className="mx-auto h-10 w-10 text-electric-400" />
-        <h1 className="mt-4 text-xl font-semibold text-white">No monthly parkers yet</h1>
+        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-electric-400">
+          ParkGrid Monthly
+        </p>
+        <h1 className="mt-1 text-xl font-semibold text-white">No monthly parkers yet</h1>
         <p className="mt-2 text-sm text-slate-400">
           Upload your monthly roster (and payment history, if you have it) as Excel or CSV. ParkGrid imports it here and flags late payments, past-due accounts and renewals.
         </p>
@@ -177,7 +180,7 @@ export default function MonthlyParkers() {
   return (
     <div>
       <PageHeader
-        eyebrow="Monthly parkers"
+        eyebrow="ParkGrid Monthly"
         title={property}
         description={`${report.monthly.activeCount} active parkers · ${report.monthly.currentPeriod ? `billing period ${report.monthly.currentPeriod} · ` : ""}as of ${fmtDay(report.asOf)}${mode === "demo" ? " · saved in this browser" : ""}`}
         actions={

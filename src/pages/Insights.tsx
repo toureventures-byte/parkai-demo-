@@ -189,7 +189,10 @@ export default function Insights() {
     return (
       <div className="mx-auto max-w-xl py-16 text-center">
         <FileSpreadsheet className="mx-auto h-10 w-10 text-electric-400" />
-        <h1 className="mt-4 text-xl font-semibold text-white">No data yet</h1>
+        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-electric-400">
+          ParkGrid Audit
+        </p>
+        <h1 className="mt-1 text-xl font-semibold text-white">No data yet</h1>
         <p className="mt-2 text-sm text-slate-400">Upload a ticket export, PARCS file, daily report or monthly roster, and ParkGrid builds the dashboard and audit here.</p>
         <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
           Upload data
@@ -211,7 +214,7 @@ export default function Insights() {
   return (
     <div>
       <PageHeader
-        eyebrow={current.sources.length === 1 ? "1 file" : `${current.sources.length} files`}
+        eyebrow={`ParkGrid Audit · ${current.sources.length === 1 ? "1 file" : `${current.sources.length} files`}`}
         title={current.property}
         description={[fmtPeriod(current.period), current.monthly ? `as of ${fmtDay(current.asOf)}` : ""].filter(Boolean).join(" · ")}
         actions={
@@ -238,7 +241,7 @@ export default function Insights() {
               )}
             >
               {r.property}
-              {r.findings.some((f) => f.severity === "high") && <span className={clsx("ml-2 inline-block h-1.5 w-1.5 rounded-full align-middle", r.property === current.property ? "bg-rose-600" : "bg-rose-400")} />}
+              {r.findings.some((f) => f.severity === "high") && <span className={clsx("ml-2 inline-block h-1.5 w-1.5 rounded-sm align-middle", r.property === current.property ? "bg-rose-600" : "bg-rose-400")} />}
             </button>
           ))}
         </div>

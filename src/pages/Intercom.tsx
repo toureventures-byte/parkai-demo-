@@ -26,7 +26,7 @@ function parseTabParam(raw: string | null): IntercomTabKey {
   return "calls";
 }
 
-/** Page principale Voice AI Intercom (/app/intercom) avec onglets Call log, Lanes et Policy. */
+/** Page principale ParkGrid Voice (/app/intercom) avec onglets Call log, Lanes et Policy. */
 export default function Intercom() {
   const { mode, canEditIntercom, activeOrgId } = useAuth();
   const {
@@ -148,7 +148,7 @@ export default function Intercom() {
     return (
       <div className="mx-auto max-w-3xl">
         <PageHeader
-          eyebrow="Voice AI Intercom"
+          eyebrow="ParkGrid Voice"
           title="Automated gate answering"
           description="Connect a backend property to manage SIP lanes, answering policies, and call logs."
         />
@@ -175,7 +175,7 @@ export default function Intercom() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="space-y-4">
         <PageHeader
-          eyebrow="Voice AI Intercom"
+          eyebrow="ParkGrid Voice"
           title={selectedFacility.name}
           description={`Timezone: ${selectedFacility.timezone}`}
           actions={

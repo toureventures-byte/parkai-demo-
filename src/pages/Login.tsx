@@ -1,15 +1,6 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  ArrowRight,
-  Loader2,
-  ShieldCheck,
-  FileSpreadsheet,
-  MessageSquare,
-  Building2,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import {
   login as apiLogin,
@@ -356,10 +347,10 @@ export default function Login() {
           </h1>
           <p className="mt-2 text-sm text-slate-400">
             {passwordMode === "signup" && authTab === "password"
-              ? "Upload your exports and get dashboards, audits and monthly-parker tracking in minutes."
+              ? "Access ParkGrid Voice, Monthly, Intelligence & Audit across your properties."
               : passwordMode === "reset" && authTab === "password"
               ? "Enter your email and we will send password reset instructions."
-              : "Enterprise intelligence and automated audit for commercial parking operators."}
+              : "ParkGrid Voice, Monthly, Intelligence & Audit for commercial parking operators."}
           </p>
 
           {notice && (
@@ -488,11 +479,10 @@ export default function Login() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-electric-200 px-4 py-2.5 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-70"
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-electric-200 px-4 py-2.5 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-70"
                   >
                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     Send 6-digit code
-                    {!loading && <ArrowRight className="h-4 w-4" />}
                   </button>
                 </form>
               ) : (
@@ -527,11 +517,10 @@ export default function Login() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-electric-200 px-4 py-2.5 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-70"
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-electric-200 px-4 py-2.5 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-70"
                   >
                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     Verify and enter
-                    {!loading && <ArrowRight className="h-4 w-4" />}
                   </button>
                   <p className="text-center text-xs text-slate-500">
                     Did not receive code?{" "}
@@ -646,7 +635,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-electric-200 px-4 py-2.5 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-70"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-electric-200 px-4 py-2.5 text-sm font-semibold text-ink shadow-glow transition-colors hover:bg-electric-100 disabled:opacity-70"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {passwordMode === "signin"
@@ -654,7 +643,6 @@ export default function Login() {
                   : passwordMode === "signup"
                   ? "Create account"
                   : "Send reset link"}
-                {!loading && <ArrowRight className="h-4 w-4" />}
               </button>
 
               <div className="pt-2 text-center text-sm text-slate-400">
@@ -690,6 +678,24 @@ export default function Login() {
               </div>
             </form>
           )}
+          {/* Liens legaux obligatoires sous le formulaire (validation Google OAuth et conformite). */}
+          <p className="mt-6 text-center text-xs leading-relaxed text-slate-400">
+            By continuing, you agree to ParkGrid LLC's{" "}
+            <Link
+              to="/terms"
+              className="text-slate-200 underline decoration-white/25 underline-offset-4 hover:text-white"
+            >
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link
+              to="/privacy"
+              className="text-slate-200 underline decoration-white/25 underline-offset-4 hover:text-white"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </div>
 
@@ -697,45 +703,36 @@ export default function Login() {
         <div className="absolute inset-0 bg-grid-glow" />
         <div className="relative flex h-full flex-col justify-center px-16">
           <p className="text-xs font-semibold uppercase tracking-wider text-electric-400">
-            Intelligence for every parking asset
+            ParkGrid platform
           </p>
           <h2 className="mt-3 max-w-md text-3xl font-semibold leading-tight tracking-tight text-white">
-            Your exports in. Dashboards, audits and monthly billing out.
+            Voice, Monthly, Intelligence & Audit for every parking asset.
           </h2>
           <div className="mt-10 space-y-3">
             {[
               {
-                icon: FileSpreadsheet,
-                label: "Works with what you have",
-                value: "CSV, Excel or PDF from any gate, valet or LPR system",
+                label: "ParkGrid Voice",
+                value: "AI intercom for parking garages: rules, lane routing, and live call logs",
               },
               {
-                icon: ShieldCheck,
-                label: "Audit on every upload",
-                value: "Missing tickets, cash variance, comps, outages",
+                label: "ParkGrid Monthly",
+                value: "Monthly parking, from bill to gate: rosters, past-due flags, and renewals",
               },
               {
-                icon: Building2,
-                label: "Monthly parkers",
-                value: "Roster, late payments and renewals, flagged by AI",
+                label: "ParkGrid Intelligence",
+                value: "Reporting & ParkGrid Agent: plain-English answers from your own exports",
               },
               {
-                icon: MessageSquare,
-                label: "Ask ParkGrid",
-                value: "Plain-English answers from your own data",
+                label: "ParkGrid Audit",
+                value: "Automated revenue reconciliation: missing tickets, cash variance, and comps",
               },
             ].map((row) => (
               <div
                 key={row.label}
-                className="flex items-center gap-3.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3.5"
+                className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3.5"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-electric-500/10">
-                  <row.icon className="h-4 w-4 text-electric-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-white">{row.label}</p>
-                  <p className="text-xs text-slate-500">{row.value}</p>
-                </div>
+                <p className="text-sm font-medium text-white">{row.label}</p>
+                <p className="mt-0.5 text-xs text-slate-400">{row.value}</p>
               </div>
             ))}
           </div>

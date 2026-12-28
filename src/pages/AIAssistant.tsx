@@ -103,7 +103,10 @@ export default function AIAssistant() {
     return (
       <div className="mx-auto max-w-xl py-16 text-center">
         <img src="/parkgrid-mark.png" alt="ParkGrid" className="mx-auto h-10 w-10 object-contain" />
-        <h1 className="mt-4 text-xl font-semibold text-white">Ask ParkGrid needs data to answer from</h1>
+        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-electric-400">
+          ParkGrid Intelligence
+        </p>
+        <h1 className="mt-1 text-xl font-semibold text-white">ParkGrid Intelligence needs data to answer from</h1>
         <p className="mt-2 text-sm text-slate-400">Upload your exports first. Then ask anything about revenue, cash, comps, tickets or monthly parkers.</p>
         <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
           Upload data
@@ -115,7 +118,7 @@ export default function AIAssistant() {
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col">
       <PageHeader
-        eyebrow="Ask ParkGrid"
+        eyebrow="ParkGrid Intelligence"
         title="Ask anything about your parking operations"
         description={`Answers come from your uploaded data: ${reports.map((r) => r.property).join(", ")}.`}
       />
@@ -162,9 +165,9 @@ export default function AIAssistant() {
                 <img src="/parkgrid-mark.png" alt="" className="h-4 w-4 object-contain" />
               </div>
               <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-white/[0.06] bg-white/[0.03] px-4 py-3.5">
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.3s]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500 [animation-delay:-0.15s]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-500" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-sm bg-slate-500 [animation-delay:-0.3s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-sm bg-slate-500 [animation-delay:-0.15s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-sm bg-slate-500" />
               </div>
             </div>
           )}

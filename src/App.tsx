@@ -15,6 +15,8 @@ const AIAssistant = lazy(() => import("./pages/AIAssistant"));
 const MonthlyParkers = lazy(() => import("./pages/MonthlyParkers"));
 const UploadData = lazy(() => import("./pages/UploadData"));
 const VoiceDemo = lazy(() => import("./pages/VoiceDemo"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const Terms = lazy(() => import("./pages/Terms"));
 
 function PageFallback() {
   return (
@@ -59,6 +61,8 @@ function App() {
                 <Routes>
                   <Route path="/" element={<Landing />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/privacy" element={<Privacy />} />
+                  <Route path="/terms" element={<Terms />} />
                   <Route path="/set-new-password" element={<SetNewPassword />} />
 
                   <Route path="/app" element={<AppShell />}>
