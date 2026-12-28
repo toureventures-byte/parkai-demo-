@@ -100,14 +100,8 @@ export default function Privacy() {
               We retain account details, uploaded operational exports, and intercom call logs for as
               long as your organization account remains active or as required to deliver the
               Service. Organization administrators may request export or permanent deletion of
-              stored organization data at any time by writing to{" "}
-              <a
-                href="mailto:moctar@getparkgrid.com"
-                className="text-electric-300 underline decoration-electric-400/40 underline-offset-4 hover:text-electric-200"
-              >
-                moctar@getparkgrid.com
-              </a>
-              . Upon verified deletion requests, we remove active records within a reasonable
+              stored organization data at any time through our official ParkGrid support channel.
+              Upon verified deletion requests, we remove active records within a reasonable
               operational window except where retention is required by law.
             </p>
           </section>
@@ -131,13 +125,8 @@ export default function Privacy() {
             <p className="mt-3 text-slate-200">
               ParkGrid LLC
               <br />
-              Email:{" "}
-              <a
-                href="mailto:moctar@getparkgrid.com"
-                className="text-electric-300 underline decoration-electric-400/40 underline-offset-4 hover:text-electric-200"
-              >
-                moctar@getparkgrid.com
-              </a>
+              Privacy &amp; Data Requests: Official contact email to be configured before
+              production launch.
             </p>
           </section>
     </LegalLayout>

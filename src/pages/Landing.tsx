@@ -431,12 +431,6 @@ export default function Landing() {
             >
               Sign in
             </Link>
-            <a
-              href="mailto:moctar@getparkgrid.com"
-              className="inline-flex min-h-[44px] items-center transition-colors hover:text-white"
-            >
-              moctar@getparkgrid.com
-            </a>
           </nav>
         </div>
       </footer>
