@@ -253,9 +253,11 @@ export default function Landing() {
                   return (
                     <button
                       key={product.key}
+                      id={`product-tab-${product.key}`}
                       type="button"
                       role="tab"
                       aria-selected={isActive}
+                      aria-controls="product-preview-panel"
                       onClick={() => setActiveProduct(product.key)}
                       className={`min-h-[44px] rounded-md px-3 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400 sm:text-sm ${
                         isActive
@@ -269,33 +271,39 @@ export default function Landing() {
                 })}
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
-                <p className="text-sm font-semibold text-white">{currentPreview.previewHeader}</p>
-                <span className="rounded-md bg-white/[0.05] px-2.5 py-1 text-xs text-slate-300 tabular-nums">
-                  {currentPreview.previewMeta}
-                </span>
-              </div>
+              <div
+                id="product-preview-panel"
+                role="tabpanel"
+                aria-labelledby={`product-tab-${currentPreview.key}`}
+              >
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+                  <p className="text-sm font-semibold text-white">{currentPreview.previewHeader}</p>
+                  <span className="rounded-md bg-white/[0.05] px-2.5 py-1 text-xs text-slate-300 tabular-nums">
+                    {currentPreview.previewMeta}
+                  </span>
+                </div>
 
-              <ul className="divide-y divide-white/[0.06]">
-                {currentPreview.previewRows.map((row) => (
-                  <li
-                    key={row.text}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <span
-                        className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${row.tone}`}
-                      >
-                        {row.badge}
+                <ul className="divide-y divide-white/[0.06]">
+                  {currentPreview.previewRows.map((row) => (
+                    <li
+                      key={row.text}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${row.tone}`}
+                        >
+                          {row.badge}
+                        </span>
+                        <span className="text-sm text-slate-200 tabular-nums">{row.text}</span>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold text-white tabular-nums">
+                        {row.metric}
                       </span>
-                      <span className="text-sm text-slate-200">{row.text}</span>
-                    </div>
-                    <span className="shrink-0 text-sm font-semibold text-white tabular-nums">
-                      {row.metric}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </div>
