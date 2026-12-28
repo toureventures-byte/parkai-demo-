@@ -11,20 +11,21 @@ interface LegalLayoutProps {
 function LegalHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-navy-900/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link to="/" className="flex min-h-[44px] items-center">
-          <img src="/parkgrid-logo.png" alt="ParkGrid" className="h-6 w-auto" />
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+        <Link to="/" className="flex min-h-[44px] shrink-0 items-center">
+          <img src="/parkgrid-logo.png" alt="ParkGrid" className="h-5 w-auto shrink-0 sm:h-6" />
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <Link
             to="/"
-            className="inline-flex min-h-[44px] items-center px-2 text-sm font-medium text-slate-300 transition-colors hover:text-white"
+            className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-2 text-sm font-medium text-slate-300 transition-colors hover:text-white"
           >
-            Back to home
+            <span className="sm:hidden">Home</span>
+            <span className="hidden sm:inline">Back to home</span>
           </Link>
           <Link
             to="/login"
-            className="inline-flex min-h-[44px] items-center rounded-lg bg-electric-200 px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-electric-100"
+            className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-lg bg-electric-200 px-3 py-2 text-sm font-semibold text-ink transition-colors hover:bg-electric-100 sm:px-4"
           >
             Sign in
           </Link>

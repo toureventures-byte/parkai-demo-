@@ -390,7 +390,7 @@ export default function Login() {
                   type="button"
                   disabled={loading}
                   onClick={handleGoogleFallbackClick}
-                  className="flex w-full items-center justify-center gap-3 rounded-lg border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/[0.08] disabled:opacity-70"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-3 rounded-lg border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/[0.08] disabled:opacity-70"
                 >
                   <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
                     <path
@@ -424,7 +424,7 @@ export default function Login() {
             </span>
           </div>
 
-          {/* Onglets segmentes (sans bouton pilule ni icone prefixee) */}
+          {/* Onglets segmentes (sans bouton pilule ni icone prefixee, hauteur tactile >= 44px) */}
           <div className="mb-6 grid grid-cols-2 rounded-lg border border-white/[0.08] bg-white/[0.02] p-1">
             <button
               type="button"
@@ -432,7 +432,7 @@ export default function Login() {
                 setAuthTab("magic");
                 setError("");
               }}
-              className={`flex items-center justify-center rounded-md py-2 px-1 text-[11px] sm:text-xs font-medium transition-colors ${
+              className={`flex min-h-[44px] items-center justify-center rounded-md px-1 py-2 text-[11px] font-medium transition-colors sm:text-xs ${
                 authTab === "magic"
                   ? "bg-white/[0.10] text-white shadow-sm"
                   : "text-slate-400 hover:text-slate-200"
@@ -446,7 +446,7 @@ export default function Login() {
                 setAuthTab("password");
                 setError("");
               }}
-              className={`flex items-center justify-center rounded-md py-2 px-1 text-[11px] sm:text-xs font-medium transition-colors ${
+              className={`flex min-h-[44px] items-center justify-center rounded-md px-1 py-2 text-[11px] font-medium transition-colors sm:text-xs ${
                 authTab === "password"
                   ? "bg-white/[0.10] text-white shadow-sm"
                   : "text-slate-400 hover:text-slate-200"
