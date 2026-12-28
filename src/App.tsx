@@ -14,6 +14,7 @@ const Insights = lazy(() => import("./pages/Insights"));
 const AIAssistant = lazy(() => import("./pages/AIAssistant"));
 const MonthlyParkers = lazy(() => import("./pages/MonthlyParkers"));
 const UploadData = lazy(() => import("./pages/UploadData"));
+const VoiceDemo = lazy(() => import("./pages/VoiceDemo"));
 
 function PageFallback() {
   return (
@@ -63,6 +64,7 @@ function App() {
                   <Route path="/app" element={<AppShell />}>
                     <Route index element={<HomeRedirect />} />
                     <Route path="intercom" element={<Intercom />} />
+                    <Route path="voice-demo" element={<VoiceDemo />} />
                     <Route path="data" element={<UploadData />} />
                     <Route path="insights" element={<Insights />} />
                     <Route path="monthly" element={<MonthlyParkers />} />

@@ -5,6 +5,7 @@ import {
   UploadCloud,
   BarChart3,
   PhoneCall,
+  Headset,
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
@@ -16,6 +17,7 @@ const navSections = [
     label: "Operations",
     items: [
       { to: "/app/intercom", mobileLabel: "Voice", label: "Voice AI", icon: PhoneCall },
+      { to: "/app/voice-demo", mobileLabel: "Demo", label: "Voice AI demo", icon: Headset },
       { to: "/app/monthly", mobileLabel: "Monthly", label: "Monthly parkers", icon: Building2 },
     ],
   },

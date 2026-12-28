@@ -12,6 +12,14 @@ import type {
   IntercomPolicy,
   IntercomPolicyUpdate,
 } from "./intercomTypes";
+import type {
+  DemoAgentConfig,
+  DemoCall,
+  DemoCallDetail,
+  DemoInfo,
+  DemoResultRow,
+  DemoScoreInput,
+} from "./voiceDemoTypes";
 
 export class ApiError extends Error {
   status: number;
@@ -759,4 +767,67 @@ export async function fetchIntercomCallAudioBlobUrl(
   }
   const blob = await res.blob();
   return URL.createObjectURL(blob);
+}
+
+/** Voice AI phone demo: line number, agent and scenarios. */
+export async function fetchVoiceDemoInfo(orgId?: string): Promise<DemoInfo> {
+  const res = await authFetch("/voice-demo/info", {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load the Voice AI demo.");
+  }
+  return await res.json();
+}
+
+/** Voice AI phone demo: latest calls, newest first. */
+export async function fetchVoiceDemoCalls(orgId?: string, limit = 30): Promise<DemoCall[]> {
+  const res = await authFetch(`/voice-demo/calls?limit=${Math.min(100, Math.max(1, limit))}`, {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load demo calls.");
+  }
+  return await res.json();
+}
+
+/** Voice AI phone demo: one call with its transcript. */
+export async function fetchVoiceDemoCall(callId: number, orgId?: string): Promise<DemoCallDetail> {
+  const res = await authFetch(`/voice-demo/calls/${encodeURIComponent(String(callId))}`, {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load the call.");
+  }
+  return await res.json();
+}
+
+/** Voice AI phone demo: prompt, first message and tool JSON for the ElevenLabs agent. */
+export async function fetchVoiceDemoAgentConfig(orgId?: string): Promise<DemoAgentConfig> {
+  const res = await authFetch("/voice-demo/agent-config", {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load the agent configuration.");
+  }
+  return await res.json();
+}
+
+/** Voice AI phone demo: results of the 30-scenario test suite (latest score per scenario). */
+export async function fetchVoiceDemoResults(orgId?: string): Promise<DemoResultRow[]> {
+  const res = await authFetch("/voice-demo/results", {}, orgId);
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to load test results.");
+  }
+  return await res.json();
+}
+
+/** Voice AI phone demo: score a call against one of the test scenarios. */
+export async function scoreVoiceDemoCall(
+  callId: number,
+  payload: DemoScoreInput,
+  orgId?: string,
+): Promise<DemoCall> {
+  const res = await authFetch(
+    `/voice-demo/calls/${encodeURIComponent(String(callId))}/score`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    orgId,
+    { "Content-Type": "application/json" },
+  );
+  if (!res.ok) {
+    throw await parseApiError(res, "Unable to save the score.");
+  }
+  return await res.json();
 }
