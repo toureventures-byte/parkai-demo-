@@ -138,6 +138,16 @@ const REFRESH_TOKEN_KEY = "parkgrid_refresh_token";
 export const ACTIVE_ORG_KEY = "parkgrid_active_org_id";
 const USER_KEY = "parkgrid_auth_user";
 
+/** Cles des modules fonctionnels activables par organisation. */
+export type ModuleKey =
+  | "voice_intercom"
+  | "audit_insights"
+  | "monthly_parkers"
+  | "ai_assistant";
+
+/** Format de configuration des modules actives retourne par le backend (liste ou dictionnaire). */
+export type EnabledModulesConfig = readonly string[] | Record<string, boolean>;
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -149,6 +159,8 @@ export interface AuthOrganization {
   name: string;
   slug: string;
   role: string;
+  /** Modules actives pour l'organisation (absent sur d'anciennes reponses serveur). */
+  enabled_modules?: EnabledModulesConfig | null;
 }
 
 export interface AuthTokenResponse {
@@ -173,6 +185,8 @@ export interface UserMembership {
   role: string;
   /** ParkGrid paused this organization: nothing opens until it is resumed. */
   paused?: boolean;
+  /** Modules actives pour cette organisation (liste ou dictionnaire). */
+  enabled_modules?: EnabledModulesConfig | null;
 }
 
 export interface UserMeResponse {
@@ -180,12 +194,7 @@ export interface UserMeResponse {
   email: string;
   full_name: string;
   is_active: boolean;
-  active_organization?: {
-    id: string;
-    name: string;
-    slug: string;
-    role: string;
-  } | null;
+  active_organization?: AuthOrganization | null;
   memberships: UserMembership[];
 }
 

@@ -1,5 +1,41 @@
-import { ApiError, authFetch, parseApiError, storeAuthSession, type AuthTokenResponse, type BackendFacility } from "./backendApi";
+import {
+  ApiError,
+  authFetch,
+  parseApiError,
+  storeAuthSession,
+  type AuthTokenResponse,
+  type BackendFacility,
+  type EnabledModulesConfig,
+  type ModuleKey,
+} from "./backendApi";
 import type { OrgRole } from "./intercomTypes";
+
+export type { ModuleKey } from "./backendApi";
+
+export interface OrganizationModuleState {
+  enabled_modules?: EnabledModulesConfig | null;
+}
+
+/**
+ * Verifie si un module donne est active pour l'organisation active.
+ * Retrocompatibilite : retourne true si enabled_modules est absent ou undefined.
+ */
+export function isModuleEnabled(
+  org: OrganizationModuleState | null | undefined,
+  key: ModuleKey,
+): boolean {
+  if (!org || org.enabled_modules === undefined || org.enabled_modules === null) {
+    return true;
+  }
+  if (Array.isArray(org.enabled_modules)) {
+    return org.enabled_modules.includes(key);
+  }
+  if (typeof org.enabled_modules === "object") {
+    const value = (org.enabled_modules as Record<string, unknown>)[key];
+    return value === undefined ? true : Boolean(value);
+  }
+  return true;
+}
 
 /** Team, invitations and properties of the organization. */
 
