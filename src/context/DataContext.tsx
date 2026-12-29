@@ -3,11 +3,13 @@ import type { Dataset, DatasetKind, PropertyReport, SiteInfo } from "../lib/type
 import { readFile } from "../lib/parse";
 import { detectDataset, remapAs, requiredMet } from "../lib/detect";
 import { analyzeAll } from "../lib/analyze";
-import { autoSummary } from "../lib/ai";
+import { auditText, autoSummary } from "../lib/ai";
 import { cleanTable, redactCards } from "../lib/cardGuard";
-import { fetchFacilitySummary, findFacilityWithData, getStoredAccessToken } from "../lib/backendApi";
-import { saveFile, removeFile, clearFiles, loadFiles } from "../lib/store";
-import { monthlyStore, rowsFromDatasets, datasetsFromRows, type ParkerRow, type InvoiceRow, type NewParker } from "../lib/monthlyStore";
+import {
+  askSummary, deleteAllAuditFiles, deleteAuditTable, loadAuditFiles, saveAuditFile, saveSite, updateAuditTable, type TableChanges,
+} from "../lib/auditFiles";
+import { clearOldFiles, loadOldFiles, loadOldSites } from "../lib/store";
+import { monthlyStore, rowsFromDatasets, keepSavedRows, datasetsFromRows, type ParkerRow, type InvoiceRow, type NewParker } from "../lib/monthlyStore";
 import { useAuth } from "./AuthContext";
 
 export type AiStatus = "unknown" | "online" | "offline";
@@ -29,14 +31,23 @@ interface DataState {
   summaries: Record<string, Summary>;
   addFiles: (files: File[]) => Promise<void>;
   loadSample: () => Promise<void>;
-  removeDataset: (id: string) => void;
+  removeDataset: (id: string) => Promise<void>;
   setProperty: (id: string, property: string) => void;
   setKind: (id: string, kind: DatasetKind) => void;
   setMapping: (id: string, field: string, column: number | null) => void;
-  clearAll: () => void;
+  /** Deletes the uploaded files for the whole organization. */
+  clearAll: () => Promise<void>;
+  /** Uploaded files, shared by the organization. */
+  filesStatus: "idle" | "loading" | "error";
+  filesError: string;
+  reloadFiles: () => Promise<void>;
+  /** Files an earlier version kept only in this browser. */
+  oldFiles: string[];
+  shareOldFiles: () => Promise<void>;
+  discardOldFiles: () => Promise<void>;
   ensureSummary: (property: string) => void;
   noteAi: (ok: boolean) => void;
-  /** Monthly parkers saved to the account (or this browser in demo mode). */
+  /** Monthly parkers saved to the account . */
   monthly: { parkers: ParkerRow[]; invoices: InvoiceRow[] };
   monthlyStatus: "idle" | "loading" | "saving" | "error";
   monthlyError: string;
@@ -44,18 +55,9 @@ interface DataState {
   removeParker: (id: string) => Promise<void>;
   markPaid: (parkerId: string, paidDate: string) => Promise<void>;
   reimport: (datasetId: string) => Promise<void>;
-  /** Spaces and overnight cars per property, entered on Insights (kept in this browser). */
+  /** Spaces and overnight cars per property, entered on Insights (shared). */
   sites: Record<string, SiteInfo>;
   setSite: (property: string, info: SiteInfo) => void;
-}
-
-const SITES_KEY = "parkgrid-sites";
-function loadSites(): Record<string, SiteInfo> {
-  try {
-    return JSON.parse(localStorage.getItem(SITES_KEY) ?? "{}") ?? {};
-  } catch {
-    return {};
-  }
 }
 
 const Ctx = createContext<DataState | null>(null);
@@ -83,6 +85,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const aiStatusRef = useRef<AiStatus>("unknown");
   const requested = useRef(new Set<string>());
   const monthlyReqSeq = useRef(0);
+  const [filesStatus, setFilesStatus] = useState<DataState["filesStatus"]>("idle");
+  const [filesError, setFilesError] = useState("");
+  const [sites, setSites] = useState<Record<string, SiteInfo>>({});
+  const filesReqSeq = useRef(0);
+  /** Changed here while the saved list was still loading: the list must not undo it. */
+  const touched = useRef({ sources: new Set<string>(), removed: new Set<string>() });
 
   const noteAi = useCallback((ok: boolean) => {
     aiStatusRef.current = ok ? "online" : "offline";
@@ -106,52 +114,82 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [userId]);
 
+  const reloadFiles = useCallback(async () => {
+    if (!userId) return;
+    const seq = ++filesReqSeq.current;
+    touched.current = { sources: new Set(), removed: new Set() };
+    setFilesStatus("loading");
+    try {
+      const saved = await loadAuditFiles();
+      if (seq !== filesReqSeq.current) return;
+      const { sources, removed } = touched.current;
+      setDatasets((prev) => [
+        ...saved.datasets.filter((d) => !sources.has(d.source) && !removed.has(d.id)),
+        ...prev.filter((d) => !d.saved || sources.has(d.source)),
+      ]);
+      setSites(saved.sites);
+      setFilesStatus("idle");
+      setFilesError("");
+    } catch (e) {
+      if (seq !== filesReqSeq.current) return;
+      setFilesStatus("error");
+      setFilesError(`Couldn't load your files: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, [userId]);
+
   /** Copy uploaded roster / payment tables for one property into Monthly parkers. */
+  const importQueue = useRef<Promise<void>>(Promise.resolve());
   const importMonthly = useCallback(async (property: string, tables: Dataset[]): Promise<number> => {
     const roster = tables.find((d) => d.kind === "roster" && requiredMet(d.kind, d.mapping));
     const payments = tables.find((d) => d.kind === "payments" && requiredMet(d.kind, d.mapping));
-    const { parkers, invoices } = rowsFromDatasets(property, roster, payments);
-    if (!parkers.length) return 0;
-    await monthlyStore.replaceProperty(property, parkers, invoices);
-    return parkers.length;
+    const imported = rowsFromDatasets(property, roster, payments);
+    if (!imported.parkers.length) return 0;
+    // One import at a time: files dropped together may belong to the same property.
+    const run = importQueue.current.then(async () => {
+      const { parkers, invoices } = keepSavedRows(
+        property, imported, { roster: !!roster, payments: !!payments }, await monthlyStore.load(),
+      );
+      await monthlyStore.replaceProperty(property, parkers, invoices);
+    });
+    importQueue.current = run.catch(() => undefined);
+    await run;
+    return imported.parkers.length;
   }, []);
 
   const analysisSets = useMemo(
     () => [...datasets.filter((d) => !(isMonthlyKind(d) && d.imported !== undefined)), ...datasetsFromRows(monthly.parkers, monthly.invoices)],
     [datasets, monthly],
   );
-  const [sites, setSites] = useState<Record<string, SiteInfo>>(loadSites);
   const setSite = useCallback((property: string, info: SiteInfo) => {
-    setSites((cur) => {
-      const next = { ...cur, [property]: info };
-      try { localStorage.setItem(SITES_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
-      return next;
-    });
+    setSites((cur) => ({ ...cur, [property]: info }));
+    saveSite(property, info).then(
+      () => setFilesError(""),
+      (e) => setFilesError(`Couldn't save the spaces of ${property}: ${e instanceof Error ? e.message : String(e)}`),
+    );
   }, []);
   const reports = useMemo(() => analyzeAll(analysisSets, new Date(), sites), [analysisSets, sites]);
 
-  const ingest = useCallback(async (files: File[], persist = true) => {
+  /** Reads files, imports rosters into Monthly parkers and saves the tables. False if one was not saved. */
+  const ingest = useCallback(async (files: File[], withMonthly = true): Promise<boolean> => {
+    let allSaved = true;
     setReading((r) => [...r, ...files.map((f) => f.name)]);
     await Promise.all(files.map(async (file) => {
       try {
         const read = (await readFile(file)).map(cleanTable);
         const tables = read.map((r) => r.table);
         const cardCells = read.reduce((n, r) => n + r.removed, 0);
-        const hasCards = cardCells > 0 || redactCards(file.name) !== file.name;
-        // The original would still contain the cards: never keep it in this browser.
-        if (hasCards) await removeFile(file.name);
         setNotices((n) => [
           ...n.filter((x) => x.file !== file.name),
           ...(cardCells > 0
-            ? [{ file: file.name, message: `payment card data was found and removed from ${cardCells} cell${cardCells > 1 ? "s" : ""}. The original file was not kept, so upload it again after a page refresh. Ideally, export it without card numbers.` }]
+            ? [{ file: file.name, message: `payment card data was found and removed from ${cardCells} cell${cardCells > 1 ? "s" : ""}. Only the cleaned data is saved. Ideally, export it without card numbers.` }]
             : []),
         ]);
         if (!tables.length) throw new Error("No table found in this file.");
         const detected = tables.map((t) => detectDataset(t));
         const monthlyTables = detected.filter(isMonthlyKind);
         if (monthlyTables.length) {
-          if (!persist) {
-            // Restored after a refresh: the saved Monthly parkers are the source of truth.
+          if (!withMonthly) {
+            // An old copy: the saved Monthly parkers are more recent.
             monthlyTables.forEach((d) => { d.imported = 0; });
           } else {
             setMonthlyStatus("saving");
@@ -167,51 +205,65 @@ export function DataProvider({ children }: { children: ReactNode }) {
             await reloadMonthly();
           }
         }
-        setDatasets((prev) => [...prev.filter((d) => d.source !== file.name), ...detected]);
-        if (persist && !hasCards) void saveFile(file);
-        setErrors((e) => e.filter((x) => x.file !== file.name));
+        const source = redactCards(file.name);
+        touched.current.sources.add(source);
+        const show = (tables: Dataset[]) =>
+          setDatasets((prev) => [...prev.filter((d) => d.source !== file.name && d.source !== source), ...tables]);
+        try {
+          show(await saveAuditFile(source, detected));
+          setErrors((e) => e.filter((x) => x.file !== file.name));
+        } catch (e) {
+          allSaved = false;
+          show(detected);
+          const reason = e instanceof Error ? e.message : String(e);
+          setErrors((errs) => [...errs.filter((x) => x.file !== file.name), { file: file.name, message: `not saved, so only you can see it until you refresh the page. ${reason}` }]);
+        }
       } catch (e) {
+        allSaved = false;
         setErrors((errs) => [...errs.filter((x) => x.file !== file.name), { file: file.name, message: e instanceof Error ? e.message : String(e) }]);
       } finally {
         setReading((r) => r.filter((n) => n !== file.name));
       }
     }));
+    return allSaved;
   }, [importMonthly, reloadMonthly]);
 
   // Charge les abonnes mensuels pour la session active et reinitialise l'etat lors d'un changement d'utilisateur ou d'organisation.
-  const lastUser = useRef<string | null>(null);
   const lastScope = useRef<string | null>(null);
   useEffect(() => {
     const scope = userId ? `${userId}|${mode}|${activeOrgId ?? ""}` : null;
-    if (lastUser.current && lastUser.current !== userId) {
+    if (lastScope.current && lastScope.current !== scope) {
       setDatasets([]);
+      setSites({});
+      setErrors([]);
       setNotices([]);
       setSummaries({});
       requested.current.clear();
       setMonthly({ parkers: [], invoices: [] });
-      void clearFiles();
-    } else if (lastScope.current && lastScope.current !== scope) {
-      setMonthly({ parkers: [], invoices: [] });
     }
-    lastUser.current = userId;
     lastScope.current = scope;
     if (userId) {
       void reloadMonthly();
+      void reloadFiles();
     } else {
       // Invalide toute requete en cours apres deconnexion pour eviter un remplissage tardif.
       monthlyReqSeq.current += 1;
+      filesReqSeq.current += 1;
+      setFilesStatus("idle");
+      setFilesError("");
       setMonthlyStatus("idle");
       setMonthlyError("");
     }
-  }, [userId, mode, activeOrgId, reloadMonthly]);
+  }, [userId, mode, activeOrgId, reloadMonthly, reloadFiles]);
 
-  // Restore files saved in this browser after a page refresh.
-  const restored = useRef(false);
+  const [oldFiles, setOldFiles] = useState<File[]>([]);
   useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    void loadFiles().then((files) => { if (files.length) void ingest(files, false); });
-  }, [ingest]);
+    void loadOldFiles().then(setOldFiles);
+  }, []);
+  const dropOldFiles = async () => {
+    await clearOldFiles();
+    setOldFiles([]);
+  };
 
   const loadSample = useCallback(async () => {
     const files = await Promise.all(SAMPLE_FILES.map(async (name) => {
@@ -221,7 +273,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await ingest(files);
   }, [ingest]);
 
-  const update = (id: string, fn: (d: Dataset) => Dataset) => setDatasets((ds) => ds.map((d) => (d.id === id ? fn(d) : d)));
+  /** Applies a choice at once and saves it shortly after, so typing a name sends one request. */
+  const unsent = useRef(new Map<string, { changes: TableChanges; timer: number }>());
+  const change = (id: string, make: (d: Dataset) => TableChanges) => {
+    const current = datasets.find((d) => d.id === id);
+    if (!current) return;
+    const changes = make(current);
+    setDatasets((ds) => ds.map((d) => (d.id === id ? { ...d, ...changes } : d)));
+    if (!current.saved) return;
+    const waiting = unsent.current.get(id);
+    if (waiting) window.clearTimeout(waiting.timer);
+    const all = { ...waiting?.changes, ...changes };
+    const timer = window.setTimeout(() => {
+      unsent.current.delete(id);
+      if (all.property !== undefined && !all.property.trim()) return; // name being retyped
+      updateAuditTable(id, all).then(
+        () => setFilesError(""),
+        (e) => setFilesError(`Couldn't save that change: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }, 600);
+    unsent.current.set(id, { changes: all, timer });
+  };
 
   const ensureSummary = useCallback((property: string) => {
     const report = reports.find((r) => r.property === property);
@@ -230,22 +302,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (requested.current.has(key)) return;
     requested.current.add(key);
 
-    const token = getStoredAccessToken();
-    if (!token) {
-      noteAi(false);
-      setSummaries((s) => ({ ...s, [key]: { text: autoSummary(report), by: "auto", loading: false } }));
-      return;
-    }
-
     setSummaries((s) => ({ ...s, [key]: { text: autoSummary(report), by: "auto", loading: true } }));
-    void findFacilityWithData(property)
-      .then((fac) => {
-        if (!fac) throw new Error("The server has no data for this property");
-        return fetchFacilitySummary(fac.id);
-      })
-      .then((res) => {
+    void askSummary(auditText([report]))
+      .then((text) => {
         noteAi(true);
-        setSummaries((cur) => ({ ...cur, [key]: { text: res.summary, by: "ai", loading: false } }));
+        setSummaries((cur) => ({ ...cur, [key]: { text, by: "ai", loading: false } }));
       })
       .catch(() => {
         noteAi(false);
@@ -282,18 +343,42 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const value: DataState = {
     datasets, reports, reading, errors, notices, aiStatus, summaries: summariesByProperty, sites, setSite,
-    addFiles: (files) => ingest(files),
+    addFiles: async (files) => { await ingest(files); },
     loadSample,
-    removeDataset: (id) => setDatasets((ds) => {
-      const gone = ds.find((d) => d.id === id);
-      const rest = ds.filter((d) => d.id !== id);
-      if (gone && !rest.some((d) => d.source === gone.source)) void removeFile(gone.source);
-      return rest;
+    filesStatus, filesError, reloadFiles,
+    oldFiles: oldFiles.map((f) => f.name),
+    shareOldFiles: async () => {
+      for (const [property, site] of Object.entries(loadOldSites())) if (!sites[property]) setSite(property, site);
+      if (await ingest(oldFiles, false)) await dropOldFiles();
+    },
+    discardOldFiles: dropOldFiles,
+    removeDataset: async (id) => {
+      try {
+        if (datasets.find((d) => d.id === id)?.saved) await deleteAuditTable(id);
+        touched.current.removed.add(id);
+        setDatasets((ds) => ds.filter((d) => d.id !== id));
+        setFilesError("");
+      } catch (e) {
+        setFilesError(`Couldn't remove that file: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    setProperty: (id, property) => change(id, () => ({ property })),
+    setKind: (id, kind) => change(id, (d) => {
+      const { mapping, mappedBy, confidence } = remapAs(d, kind);
+      return { kind, mapping, mappedBy, confidence };
     }),
-    setProperty: (id, property) => update(id, (d) => ({ ...d, property })),
-    setKind: (id, kind) => update(id, (d) => remapAs(d, kind)),
-    setMapping: (id, field, column) => update(id, (d) => ({ ...d, mapping: { ...d.mapping, [field]: column }, mappedBy: "user" })),
-    clearAll: () => { setDatasets([]); setErrors([]); setNotices([]); setSummaries({}); requested.current.clear(); void clearFiles(); },
+    setMapping: (id, field, column) => change(id, (d) => ({ mapping: { ...d.mapping, [field]: column }, mappedBy: "user" })),
+    clearAll: async () => {
+      try {
+        await deleteAllAuditFiles();
+        filesReqSeq.current += 1; // a list still loading would bring them back
+        setFilesStatus("idle");
+        setFilesError("");
+        setDatasets([]); setErrors([]); setNotices([]); setSummaries({}); requested.current.clear();
+      } catch (e) {
+        setFilesError(`Couldn't remove the files: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
     ensureSummary,
     noteAi,
     monthly, monthlyStatus, monthlyError,
@@ -308,6 +393,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       try {
         const n = await importMonthly(ds.property, group);
         setDatasets((all) => all.map((d) => (group.some((g) => g.id === d.id) ? { ...d, imported: n, importError: undefined } : d)));
+        await Promise.all(group.filter((g) => g.saved).map((g) => updateAuditTable(g.id, { imported: n })));
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         setDatasets((all) => all.map((d) => (group.some((g) => g.id === d.id) ? { ...d, importError: msg } : d)));

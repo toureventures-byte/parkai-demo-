@@ -6,13 +6,9 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { useData } from "../context/DataContext";
-import { offlineAnswer } from "../lib/ai";
-import {
-  chatWithBackend,
-  findFacilityWithData,
-  getStoredAccessToken,
-  type BackendFacility,
-} from "../lib/backendApi";
+import { auditText, offlineAnswer } from "../lib/ai";
+import { askAssistant } from "../lib/auditFiles";
+import { LoadingData } from "../components/ui/LoadingData";
 
 interface Message {
   id: string;
@@ -22,29 +18,11 @@ interface Message {
 }
 
 export default function AIAssistant() {
-  const { reports, aiStatus, noteAi } = useData();
+  const { reports, aiStatus, noteAi, filesStatus } = useData();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
-  // The server answers about one facility: only ask it when it holds the data shown on screen.
-  const onlyProperty = reports.length === 1 ? reports[0].property : null;
-  const [facility, setFacility] = useState<BackendFacility | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const lookup = getStoredAccessToken() && onlyProperty ? findFacilityWithData(onlyProperty) : Promise.resolve(null);
-    void lookup
-      .catch(() => null)
-      .then((found) => {
-        if (cancelled) return;
-        setFacility(found);
-        noteAi(found !== null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [noteAi, onlyProperty]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -69,18 +47,15 @@ export default function AIAssistant() {
     setInput("");
     setTyping(true);
 
-    // 1. The server's AI, when it holds this property's data
-    if (facility) {
-      try {
-        const res = await chatWithBackend(facility.id, text.trim(), history);
-        const reply: Message = { id: crypto.randomUUID(), role: "assistant", content: res.answer };
-        setMessages((m) => [...m, reply]);
-        setTyping(false);
-        noteAi(true);
-        return;
-      } catch {
-        // Backend request failed, fall back seamlessly to deterministic local heuristics
-      }
+    // 1. ParkGrid AI, answering from the audit shown on screen
+    try {
+      const answer = await askAssistant(text.trim(), history, auditText(reports));
+      setMessages((m) => [...m, { id: crypto.randomUUID(), role: "assistant", content: answer }]);
+      setTyping(false);
+      noteAi(true);
+      return;
+    } catch {
+      // AI not available: answer from the audit findings below
     }
 
     // 2. Deterministic local fallback
@@ -95,6 +70,7 @@ export default function AIAssistant() {
     setTyping(false);
   }
 
+  if (!reports.length && filesStatus === "loading") return <LoadingData />;
   if (!reports.length) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center">

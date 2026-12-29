@@ -35,6 +35,8 @@ export interface Dataset {
   /** Roster / payment tables are copied into Monthly parkers; this is how many parkers were imported. */
   imported?: number;
   importError?: string;
+  /** On the server, so visible to the whole organization. */
+  saved?: boolean;
 }
 
 export type Severity = "high" | "medium" | "low";

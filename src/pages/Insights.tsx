@@ -8,6 +8,8 @@ import { Card, CardHeader } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { useData } from "../context/DataContext";
+import { useAuth } from "../context/AuthContext";
+import { LoadingData } from "../components/ui/LoadingData";
 import { fmtKpi, fmtPeriod, SEVERITY_LABEL, SEVERITY_TONE } from "../lib/format";
 import { fmtDay, money, sum } from "../lib/values";
 import type { PropertyReport } from "../lib/types";
@@ -59,6 +61,7 @@ function RevenueChart({ report }: { report: PropertyReport }) {
 
 function SiteSettings({ property }: { property: string }) {
   const { sites, setSite } = useData();
+  const { canEditData } = useAuth();
   const site = sites[property] ?? {};
   const [spaces, setSpaces] = useState(site.spaces ? String(site.spaces) : "");
   const [overnight, setOvernight] = useState(site.overnight ? String(site.overnight) : "");
@@ -67,17 +70,19 @@ function SiteSettings({ property }: { property: string }) {
     setOvernight(site.overnight ? String(site.overnight) : "");
   }, [property, site.spaces, site.overnight]);
   const num = (v: string) => { const n = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(n) && n > 0 ? n : undefined; };
-  const save = () => setSite(property, { spaces: num(spaces), overnight: num(overnight) });
+  const save = () => {
+    if (num(spaces) !== site.spaces || num(overnight) !== site.overnight) setSite(property, { spaces: num(spaces), overnight: num(overnight) });
+  };
   const input = "w-24 rounded border border-white/10 bg-navy-900 px-2 py-1 text-sm text-slate-100 focus:border-electric-500/50 focus:outline-none";
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-xs text-slate-400">
       <label className="flex items-center gap-2">
         Spaces
-        <input inputMode="numeric" className={input} value={spaces} placeholder="e.g. 1,500" onChange={(e) => setSpaces(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
+        <input inputMode="numeric" disabled={!canEditData} className={input} value={spaces} placeholder="e.g. 1,500" onChange={(e) => setSpaces(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
       </label>
       <label className="flex items-center gap-2">
         Cars parked overnight
-        <input inputMode="numeric" className={input} value={overnight} placeholder="optional" onChange={(e) => setOvernight(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
+        <input inputMode="numeric" disabled={!canEditData} className={input} value={overnight} placeholder="optional" onChange={(e) => setOvernight(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
       </label>
       <span className="text-slate-500">Used for occupancy. Entry and exit counts can't see cars that never moved, so add your usual overnight count.</span>
     </div>
@@ -195,11 +200,12 @@ function MonthlyFlags({ report }: { report: PropertyReport }) {
 }
 
 export default function Insights() {
-  const { reports, datasets, aiStatus, summaries } = useData();
+  const { reports, datasets, aiStatus, summaries, filesStatus } = useData();
   const [params, setParams] = useSearchParams();
   const [downloading, setDownloading] = useState(false);
   const current = reports.find((r) => r.property === params.get("p")) ?? reports[0];
 
+  if (!current && filesStatus === "loading") return <LoadingData />;
   if (!current) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center">

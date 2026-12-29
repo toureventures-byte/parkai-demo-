@@ -8,6 +8,30 @@ export function autoSummary(report: PropertyReport): string {
   return top.map((f) => `- ${f.title}${f.amount ? ` (${money(f.amount)} at stake)` : ""}.`).join("\n");
 }
 
+/** Server limit is 40,000 characters. */
+const MAX_AUDIT = 38000;
+
+/** The audit shown on screen, as plain facts for the AI. */
+export function auditText(reports: PropertyReport[]): string {
+  const budget = Math.floor(MAX_AUDIT / Math.max(1, reports.length));
+  return reports
+    .map((r) => {
+      const lines = [
+        `Property: ${r.property}`,
+        r.period ? `Period: ${r.period.start} to ${r.period.end}` : "",
+        `Figures: ${r.kpis.map((k) => `${k.label} ${k.format === "money" ? money(k.value) : k.format === "pct" ? `${(k.value * 100).toFixed(1)}%` : k.value}${k.sub ? ` (${k.sub})` : ""}`).join("; ")}`,
+        r.findings.length ? "Audit findings, most important first:" : "Audit findings: none.",
+        ...r.findings.map((f) => `- [${f.severity}] ${f.title}${f.amount ? ` (${money(f.amount)} at stake)` : ""}. ${f.detail}`),
+        ...r.breakdowns.map((b) => `${b.title}: ${b.rows.slice(0, 10).map((x) => `${x.label} ${b.countLabel ? x.transactions : `${money(x.revenue)} from ${x.transactions}`}`).join("; ")}`),
+        r.daily.some((d) => d.revenue !== undefined)
+          ? `Revenue by day: ${r.daily.filter((d) => d.revenue !== undefined).map((d) => `${d.date} ${money(d.revenue ?? 0)}`).join("; ")}`
+          : "",
+      ];
+      return lines.filter(Boolean).join("\n").slice(0, budget - 2);
+    })
+    .join("\n\n");
+}
+
 const STOP = new Set("the a an is are was were of for to in on at and or any what which who how why did does do this that there my our me show tell about with from have has".split(" "));
 
 /** Keyword answer from the audit when the AI isn't connected. */

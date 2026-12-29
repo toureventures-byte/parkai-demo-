@@ -127,7 +127,7 @@ function FlagList({ parker }: { parker: MonthlyParker }) {
 
 export default function MonthlyParkers() {
   const { reports, monthly, monthlyStatus, monthlyError, removeParker, markPaid } = useData();
-  const { mode } = useAuth();
+  const { canEditData } = useAuth();
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
@@ -175,7 +175,7 @@ export default function MonthlyParkers() {
 
   const rowActions = (p: MonthlyParker, row?: ParkerRow) => (
     <div className="flex shrink-0 items-center justify-end gap-1">
-      {p.balance > 0 && row && report && (
+      {canEditData && p.balance > 0 && row && report && (
         <button
           onClick={async () => {
             setPaying(row.id);
@@ -193,7 +193,7 @@ export default function MonthlyParkers() {
           {paying === row.id ? "Saving…" : "Mark paid"}
         </button>
       )}
-      {row && (
+      {canEditData && row && (
         <button onClick={() => setRemoving({ row, name: p.name })} aria-label={`Remove ${p.name}`} className="flex items-center justify-center rounded p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-rose-300 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10">
           <Trash2 className="h-4 w-4" />
         </button>
@@ -226,11 +226,11 @@ export default function MonthlyParkers() {
       <PageHeader
         eyebrow="ParkGrid Monthly"
         title={property}
-        description={`${report.monthly.activeCount} active parkers · ${report.monthly.currentPeriod ? `billing period ${report.monthly.currentPeriod} · ` : ""}as of ${fmtDay(report.asOf)}${mode === "demo" ? " · saved in this browser" : ""}`}
+        description={`${report.monthly.activeCount} active parkers · ${report.monthly.currentPeriod ? `billing period ${report.monthly.currentPeriod} · ` : ""}as of ${fmtDay(report.asOf)}`}
         actions={
           <>
             {busy && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label="Saving" />}
-            <Button onClick={() => setAdding(true)}>Add parker</Button>
+            {canEditData && <Button onClick={() => setAdding(true)}>Add parker</Button>}
           </>
         }
       />

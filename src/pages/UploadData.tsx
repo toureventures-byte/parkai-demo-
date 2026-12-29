@@ -10,12 +10,33 @@ import { useData } from "../context/DataContext";
 import { FIELDS, KIND_LABELS, REQUIRED, requiredMet } from "../lib/detect";
 import { redactCards } from "../lib/cardGuard";
 import type { Dataset, DatasetKind } from "../lib/types";
+import { useAuth } from "../context/AuthContext";
+import { LoadingData } from "../components/ui/LoadingData";
 import { toText } from "../lib/values";
 
 const KINDS = Object.keys(KIND_LABELS) as DatasetKind[];
 
+function ConfirmDelete({ title, detail, onCancel, onConfirm }: { title: string; detail: string; onCancel: () => void; onConfirm: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-label={title}>
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-xl border border-white/10 bg-navy-800 p-6 shadow-2xl">
+        <h2 className="break-words text-lg font-semibold text-white">{title}</h2>
+        <p className="mt-2 text-sm text-slate-400">{detail}</p>
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>Keep</Button>
+          <Button variant="danger" disabled={busy} onClick={async () => { setBusy(true); await onConfirm(); }}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Remove
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MappingTable({ ds }: { ds: Dataset }) {
   const { setMapping } = useData();
+  const { canEditData } = useAuth();
   if (ds.kind === "unknown") {
     return <p className="text-xs text-slate-400">Pick what this file is above, and ParkGrid will map its columns.</p>;
   }
@@ -42,6 +63,7 @@ function MappingTable({ ds }: { ds: Dataset }) {
                 <td className="py-2 pr-4">
                   <select
                     value={idx ?? ""}
+                    disabled={!canEditData}
                     onChange={(e) => setMapping(ds.id, f.key, e.target.value === "" ? null : Number(e.target.value))}
                     className="w-full min-w-[160px] rounded border border-white/10 bg-navy-900 px-2 py-1.5 text-slate-100 focus:border-electric-500/50 focus:outline-none"
                   >
@@ -67,6 +89,8 @@ function MappingTable({ ds }: { ds: Dataset }) {
 
 function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) {
   const { removeDataset, setKind, setProperty, reimport } = useData();
+  const { canEditData } = useAuth();
+  const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState(false);
   const ok = requiredMet(ds.kind, ds.mapping);
   const isPdf = ds.source.toLowerCase().endsWith(".pdf");
@@ -87,6 +111,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
         </div>
         <select
           value={ds.kind}
+          disabled={!canEditData}
           onChange={(e) => setKind(ds.id, e.target.value as DatasetKind)}
           className="rounded border border-white/10 bg-navy-900 px-2 py-1.5 text-xs text-slate-100 focus:outline-none"
           aria-label="File type"
@@ -98,9 +123,17 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
         ) : (
           <Badge tone="warning" dot>{ds.kind === "unknown" ? "Needs a type" : "Needs a column"}</Badge>
         )}
-        <button onClick={() => removeDataset(ds.id)} className="ml-auto flex items-center justify-center rounded p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-rose-300 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 sm:ml-0" aria-label={`Remove ${ds.source}`}>
+        {canEditData && <button onClick={() => setConfirming(true)} className="ml-auto flex items-center justify-center rounded p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-rose-300 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 sm:ml-0" aria-label={`Remove ${ds.source}`}>
           <Trash2 className="h-4 w-4" />
-        </button>
+        </button>}
+        {confirming && (
+          <ConfirmDelete
+            title={`Remove ${ds.source}?`}
+            detail="It disappears from the audit for everyone in your organization. Monthly parkers already imported stay."
+            onCancel={() => setConfirming(false)}
+            onConfirm={async () => { await removeDataset(ds.id); setConfirming(false); }}
+          />
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.05] px-4 py-3 text-xs">
         <label className="flex items-center gap-2 text-slate-400">
@@ -108,6 +141,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
           <input
             list="pg-properties"
             value={ds.property}
+            disabled={!canEditData}
             onChange={(e) => setProperty(ds.id, e.target.value)}
             className="w-56 min-w-0 rounded border border-white/10 bg-navy-900 px-2 py-1.5 text-slate-100 focus:border-electric-500/50 focus:outline-none"
           />
@@ -122,7 +156,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
             </Link>
           ) : null
         )}
-        {(ds.kind === "roster" || ds.kind === "payments") && ok && (ds.mappedBy === "user" || ds.importError || ds.imported === 0) && (
+        {canEditData && (ds.kind === "roster" || ds.kind === "payments") && ok && (ds.mappedBy === "user" || ds.importError || ds.imported === 0) && (
           <button onClick={() => void reimport(ds.id)} className="text-electric-300 hover:text-electric-200 [@media(pointer:coarse)]:min-h-[40px]">
             {ds.imported ? "Re-import with these settings" : "Import to Monthly parkers"}
           </button>
@@ -140,7 +174,13 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
 }
 
 export default function UploadData() {
-  const { datasets, reports, reading, errors, notices, addFiles, loadSample, clearAll } = useData();
+  const {
+    datasets, reports, reading, errors, notices, addFiles, loadSample, clearAll,
+    filesStatus, filesError, reloadFiles, oldFiles, shareOldFiles, discardOldFiles,
+  } = useData();
+  const { canEditData } = useAuth();
+  const [confirming, setConfirming] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const properties = [...new Set(datasets.map((d) => d.property))];
@@ -158,10 +198,10 @@ export default function UploadData() {
       <PageHeader
         eyebrow="Data"
         title="Upload your exports"
-        description="Drop in the files your gate, valet, LPR or billing systems already produce. ParkGrid figures out what each one is."
+        description="Drop in the files your gate, valet, LPR or billing systems already produce. ParkGrid figures out what each one is, and everyone in your organization sees the result."
         actions={datasets.length > 0 && (
           <>
-            <Button variant="ghost" size="sm" onClick={clearAll}>Clear all</Button>
+            {canEditData && <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>Clear all</Button>}
             {usable.length > 0 && (
               <Link to="/app/insights" className="inline-flex items-center rounded-lg bg-electric-200 px-4 py-2 text-sm font-medium text-ink shadow-glow hover:bg-electric-100">
                 View insights
@@ -171,7 +211,32 @@ export default function UploadData() {
         )}
       />
 
-      <div
+      {confirming && (
+        <ConfirmDelete
+          title="Remove every uploaded file?"
+          detail="The audit becomes empty for everyone in your organization. Monthly parkers stay. This can't be undone."
+          onCancel={() => setConfirming(false)}
+          onConfirm={async () => { await clearAll(); setConfirming(false); }}
+        />
+      )}
+
+      {canEditData && oldFiles.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-electric-500/20 bg-electric-500/5 px-4 py-3 text-sm text-slate-200">
+          <p className="min-w-0 flex-1 basis-60 break-words">
+            {oldFiles.length === 1 ? "1 file is" : `${oldFiles.length} files are`} saved only in this browser: {oldFiles.map(redactCards).join(", ")}. Share with your organization?
+          </p>
+          <Button size="sm" disabled={sharing} onClick={async () => { setSharing(true); try { await shareOldFiles(); } finally { setSharing(false); } }}>
+            {sharing && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Share
+          </Button>
+          <Button size="sm" variant="ghost" disabled={sharing} onClick={() => void discardOldFiles()}>Discard</Button>
+        </div>
+      )}
+
+      {!canEditData ? (
+        <p className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-sm text-slate-400">
+          Your role can view these files. Ask an owner or a manager to add or change them.
+        </p>
+      ) : <div
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
         onDrop={onDrop}
@@ -201,7 +266,16 @@ export default function UploadData() {
             if (files.length) void addFiles(files);
           }}
         />
-      </div>
+      </div>}
+
+      {filesStatus === "loading" && !datasets.length && <LoadingData />}
+      {filesError && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">{filesError}</span>
+          <Button size="sm" variant="secondary" onClick={() => void reloadFiles()}>Reload</Button>
+        </div>
+      )}
 
       {(reading.length > 0 || errors.length > 0 || notices.length > 0) && (
         <div className="mt-4 space-y-2">

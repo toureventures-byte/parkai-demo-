@@ -36,7 +36,7 @@ export class ApiError extends Error {
 }
 
 /** Extrait un message d'erreur structure sans exposer de trace technique brute. */
-async function parseApiError(res: Response, fallbackMessage: string): Promise<ApiError> {
+export async function parseApiError(res: Response, fallbackMessage: string): Promise<ApiError> {
   const payload = await res.json().catch(() => null);
   let detail = fallbackMessage;
   let code: string | undefined;
@@ -200,48 +200,6 @@ export interface BackendFacility {
   is_active: boolean;
 }
 
-export interface BackendKpis {
-  facility_code: string;
-  facility_name: string;
-  total_revenue: number;
-  total_transactions: number;
-  average_ticket: number;
-  total_comps: number;
-  total_voids: number;
-  active_monthly_parkers: number;
-  total_overdue_45d: number;
-  estimated_leakage_at_stake: number;
-  open_findings_count: number;
-}
-
-export interface BackendAuditFinding {
-  id: string;
-  rule_code: string;
-  severity: "INFO" | "WARNING" | "CRITICAL";
-  title: string;
-  detail: string;
-  estimated_amount: number;
-  is_resolved: boolean;
-  metadata: Record<string, unknown>;
-}
-
-export interface BackendUploadResponse {
-  job_id: string;
-  status: string;
-  filename: string;
-  message: string;
-}
-
-export interface BackendChatResponse {
-  answer: string;
-  facility_code: string;
-}
-
-export interface SummaryResponse {
-  summary: string;
-  facility_code: string;
-}
-
 export function getStoredAccessToken(): string | null {
   try {
     return localStorage.getItem(ACCESS_TOKEN_KEY);
@@ -294,7 +252,6 @@ export function storeAuthSession(tokens: AuthTokenResponse): void {
     if (tokens.user) {
       localStorage.setItem(USER_KEY, JSON.stringify(tokens.user));
     }
-    sessionStorage.setItem("parkgrid-demo-authenticated", "true");
   } catch {
     // Local storage unavailable
   }
@@ -306,7 +263,6 @@ export function clearAuthSession(): void {
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(ACTIVE_ORG_KEY);
     localStorage.removeItem(USER_KEY);
-    sessionStorage.removeItem("parkgrid-demo-authenticated");
   } catch {
     // Ignore
   }
@@ -551,112 +507,6 @@ export async function fetchFacilities(orgId?: string): Promise<BackendFacility[]
   return await res.json();
 }
 
-export async function uploadFileToBackend(
-  facilityId: string,
-  file: File,
-  orgId?: string,
-): Promise<BackendUploadResponse> {
-  const formData = new FormData();
-  formData.append("file", file);
-
-  const res = await authFetch(
-    `/facilities/${facilityId}/upload`,
-    { method: "POST", body: formData },
-    orgId,
-  );
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Upload failed with status ${res.status}`);
-  }
-  return await res.json();
-}
-
-export async function fetchFacilityKpis(facilityId: string, orgId?: string): Promise<BackendKpis> {
-  const res = await authFetch(`/facilities/${facilityId}/kpis`, {}, orgId);
-  if (!res.ok) throw new Error(`Failed to fetch KPIs: ${res.statusText}`);
-  return await res.json();
-}
-
-/**
- * The server facility that holds this property's data, or null. Files uploaded on the Upload page
- * stay in the browser, so the server may know the facility without any figures: its AI would then
- * answer "$0 revenue, nothing to report" next to a dashboard that says the opposite.
- */
-export async function findFacilityWithData(property: string, orgId?: string): Promise<BackendFacility | null> {
-  const name = property.trim().toLowerCase();
-  const facility = (await fetchFacilities(orgId)).find(
-    (f) => f.name.toLowerCase() === name || f.code.toLowerCase() === name,
-  );
-  if (!facility) return null;
-  const kpis = await fetchFacilityKpis(facility.id, orgId);
-  return kpis.total_transactions > 0 ? facility : null;
-}
-
-export async function fetchFacilityAudits(
-  facilityId: string,
-  orgId?: string,
-): Promise<BackendAuditFinding[]> {
-  const res = await authFetch(`/facilities/${facilityId}/audits`, {}, orgId);
-  if (!res.ok) throw new Error(`Failed to fetch audits: ${res.statusText}`);
-  return await res.json();
-}
-
-export async function resolveAuditFinding(findingId: string, orgId?: string): Promise<void> {
-  const res = await authFetch(
-    `/audits/${findingId}/resolve`,
-    {
-      method: "PATCH",
-      body: JSON.stringify({ is_resolved: true }),
-    },
-    orgId,
-    { "Content-Type": "application/json" },
-  );
-  if (!res.ok) throw new Error(`Failed to resolve finding: ${res.statusText}`);
-}
-
-export async function chatWithBackend(
-  facilityId: string,
-  question: string,
-  history: Array<{ role: string; content: string }> = [],
-  orgId?: string,
-): Promise<BackendChatResponse> {
-  const res = await authFetch(
-    `/facilities/${facilityId}/chat`,
-    {
-      method: "POST",
-      body: JSON.stringify({ question, history }),
-    },
-    orgId,
-    { "Content-Type": "application/json" },
-  );
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Chat request failed: ${res.status}`);
-  }
-  return await res.json();
-}
-
-export async function fetchFacilitySummary(
-  facilityId: string,
-  orgId?: string,
-): Promise<SummaryResponse> {
-  const res = await authFetch(
-    `/facilities/${facilityId}/summary`,
-    { method: "POST" },
-    orgId,
-    { "Content-Type": "application/json" },
-  );
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Summary request failed: ${res.status}`);
-  }
-  return await res.json();
-}
-
-/** Recupere la politique Voice AI Intercom d'une propriete. */
 export async function fetchIntercomPolicy(
   facilityId: string,
   orgId?: string,
@@ -947,6 +797,14 @@ function normalizeParkerRow(row: ParkerRow): ParkerRow {
   };
 }
 
+/** "body.payload.parkers.3.plate: ..." -> which row and column of the import to fix. */
+function invalidRowMessage(error: ApiError): string | null {
+  const found = error.status === 422 ? /\b(parkers|invoices)\.(\d+)\.(\w+)/.exec(error.detail) : null;
+  if (!found) return null;
+  const kind = found[1] === "parkers" ? "parker" : "invoice";
+  return `${kind} number ${Number(found[2]) + 1} has a value that can't be saved in "${found[3].replace(/_/g, " ")}". Nothing was changed.`;
+}
+
 /** Execute une requete authentifiee JSON et traduit toute erreur via formatHumanApiError. */
 async function requestMonthlyJson<T>(
   path: string,
@@ -959,7 +817,13 @@ async function requestMonthlyJson<T>(
     const res = await authFetch(path, init, orgId, extraHeaders);
     if (!res.ok) {
       const apiErr = await parseApiError(res, fallback);
-      throw new ApiError(apiErr.status, formatHumanApiError(apiErr, fallback), apiErr.code);
+      const message =
+        apiErr.status === 403
+          ? "Your role can view monthly parkers but not change them."
+          : apiErr.status === 413
+            ? "This list is too large to save in one import. Split the file and try again."
+            : invalidRowMessage(apiErr) ?? formatHumanApiError(apiErr, fallback);
+      throw new ApiError(apiErr.status, message, apiErr.code);
     }
     return (await res.json()) as T;
   } catch (error) {

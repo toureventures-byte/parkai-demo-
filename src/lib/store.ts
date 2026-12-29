@@ -1,8 +1,9 @@
-// Keeps uploaded files in the browser (IndexedDB) so a page refresh doesn't lose them.
-// Files never leave the viewer's computer through this.
+// Files used to be kept only in this browser (IndexedDB). They are now saved to the organization:
+// what remains here is reading the old copies once, to share or discard them.
 
 const DB = "parkgrid-demo";
 const STORE = "files";
+const SITES_KEY = "parkgrid-sites";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
@@ -23,35 +24,28 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
   });
 }
 
-export async function saveFile(file: File): Promise<void> {
+export async function clearOldFiles(): Promise<void> {
   try {
-    await tx("readwrite", (s) => s.put(file, file.name));
-  } catch {
-    /* Stockage indisponible (navigation privee, etc.) : aucune persistance locale */
-  }
-}
-
-export async function removeFile(name: string): Promise<void> {
-  try {
-    await tx("readwrite", (s) => s.delete(name));
-  } catch {
-    /* ignore */
-  }
-}
-
-export async function clearFiles(): Promise<void> {
-  try {
+    localStorage.removeItem(SITES_KEY);
     await tx("readwrite", (s) => s.clear());
   } catch {
-    /* ignore */
+    /* storage unavailable: nothing to clear */
   }
 }
 
-export async function loadFiles(): Promise<File[]> {
+export async function loadOldFiles(): Promise<File[]> {
   try {
     const all = await tx<unknown[]>("readonly", (s) => s.getAll());
-    return all.filter((f): f is File => f instanceof Blob).map((b) => (b instanceof File ? b : new File([b], "upload")));
+    return all.filter((f): f is File => f instanceof File);
   } catch {
     return [];
+  }
+}
+
+export function loadOldSites(): Record<string, { spaces?: number; overnight?: number }> {
+  try {
+    return JSON.parse(localStorage.getItem(SITES_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
   }
 }

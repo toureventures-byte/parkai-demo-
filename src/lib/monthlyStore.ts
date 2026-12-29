@@ -7,7 +7,6 @@ import {
   createMonthlyParker,
   deleteMonthlyParker,
   fetchMonthlyStore,
-  getStoredAccessToken,
   markMonthlyParkerPaid,
   replaceMonthlyProperty,
   type InvoiceRow,
@@ -43,72 +42,6 @@ const djangoStore: Store = {
   },
 };
 
-/* ---------------- Browser storage (demo mode, no backend) ---------------- */
-
-const LS = "parkgrid-monthly-v1";
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
-function readLocal(): { parkers: ParkerRow[]; invoices: InvoiceRow[] } {
-  try {
-    const raw = localStorage.getItem(LS) || "";
-    const saved = JSON.parse(raw) as { parkers: ParkerRow[]; invoices: InvoiceRow[] };
-    // Data saved before the card filter existed is cleaned the first time it is read.
-    const clean = { parkers: saved.parkers.map(redactRecord), invoices: saved.invoices.map(redactRecord) };
-    const next = JSON.stringify(clean);
-    if (next !== raw) localStorage.setItem(LS, next);
-    return clean;
-  } catch {
-    return { parkers: [], invoices: [] };
-  }
-}
-function writeLocal(d: { parkers: ParkerRow[]; invoices: InvoiceRow[] }) {
-  try {
-    localStorage.setItem(LS, JSON.stringify(d));
-  } catch {
-    /* storage full or blocked: changes last until refresh */
-  }
-}
-
-const localStore: Store = {
-  async load() {
-    return readLocal();
-  },
-  async replaceProperty(property, parkers, invoices) {
-    const d = readLocal();
-    const gone = new Set(d.parkers.filter((p) => p.property === property).map((p) => p.id));
-    d.parkers = d.parkers.filter((p) => !gone.has(p.id));
-    d.invoices = d.invoices.filter((i) => !gone.has(i.parker_id));
-    const idByKey = new Map<string, string>();
-    for (const p of parkers) {
-      const row = { ...p, id: uid() };
-      idByKey.set(keyOf(p.parker_code, p.name), row.id);
-      d.parkers.push(row);
-    }
-    for (const { parkerKey, ...inv } of invoices) {
-      const pid = idByKey.get(parkerKey);
-      if (pid) d.invoices.push({ ...inv, id: uid(), parker_id: pid });
-    }
-    writeLocal(d);
-  },
-  async addParker(p) {
-    const d = readLocal();
-    const row = { ...p, id: uid() };
-    d.parkers.push(row);
-    writeLocal(d);
-    return row;
-  },
-  async removeParker(id) {
-    const d = readLocal();
-    d.parkers = d.parkers.filter((p) => p.id !== id);
-    d.invoices = d.invoices.filter((i) => i.parker_id !== id);
-    writeLocal(d);
-  },
-  async markPaid(parkerId, paidDate) {
-    const d = readLocal();
-    for (const i of d.invoices) if (i.parker_id === parkerId && !i.paid_date) Object.assign(i, { paid_date: paidDate, amount_paid: i.amount_due, method: "Recorded in ParkGrid" });
-    writeLocal(d);
-  },
-};
-
 /** Every write is cleaned of payment card numbers, whichever storage is used. */
 function cardSafe(store: Store): Store {
   return {
@@ -118,19 +51,7 @@ function cardSafe(store: Store): Store {
   };
 }
 
-/** Selectionne dynamiquement le store PostgreSQL (session Django active) ou localStorage (mode demo). */
-function activeStore(): Store {
-  return cardSafe(getStoredAccessToken() ? djangoStore : localStore);
-}
-
-export const monthlyStore: Store = {
-  load: () => activeStore().load(),
-  replaceProperty: (property, parkers, invoices) =>
-    activeStore().replaceProperty(property, parkers, invoices),
-  addParker: (p) => activeStore().addParker(p),
-  removeParker: (id) => activeStore().removeParker(id),
-  markPaid: (parkerId, paidDate) => activeStore().markPaid(parkerId, paidDate),
-};
+export const monthlyStore: Store = cardSafe(djangoStore);
 
 /* ---------------- Conversions ---------------- */
 
@@ -142,6 +63,58 @@ const day = (v: Cell): string | null => {
   const ts = toTimestamp(v);
   return ts === null ? null : dayKey(ts);
 };
+
+type ImportedInvoice = MonthlyInvoiceWithKey;
+
+/**
+ * Billing systems often export the roster and the payments separately. A file that carries only one
+ * of them must not erase the other: what it does not contain is kept from the saved list.
+ */
+export function keepSavedRows(
+  property: string,
+  imported: { parkers: NewParker[]; invoices: ImportedInvoice[] },
+  has: { roster: boolean; payments: boolean },
+  saved: { parkers: ParkerRow[]; invoices: InvoiceRow[] },
+): { parkers: NewParker[]; invoices: ImportedInvoice[] } {
+  if (has.roster && has.payments) return imported;
+  const savedParkers = saved.parkers.filter((p) => p.property === property);
+  const byId = new Map(savedParkers.map((p) => [p.id, p]));
+  const savedInvoices = saved.invoices.flatMap(({ id: _id, parker_id, ...inv }) => {
+    const p = byId.get(parker_id);
+    return p ? [{ ...inv, parkerKey: keyOf(p.parker_code, p.name), parkerName: p.name.toLowerCase() }] : [];
+  });
+
+  if (has.roster) {
+    // New roster: it decides who is on the list; their payment history stays.
+    const keys = new Set(imported.parkers.map((p) => keyOf(p.parker_code, p.name)));
+    const keyByName = new Map(imported.parkers.map((p) => [p.name.toLowerCase(), keyOf(p.parker_code, p.name)]));
+    const history = savedInvoices.flatMap(({ parkerName, ...inv }) => {
+      if (inv.period === BALANCE_ON_FILE) return []; // the new roster brings its own balances
+      const key = keys.has(inv.parkerKey) ? inv.parkerKey : keyByName.get(parkerName);
+      return key ? [{ ...inv, parkerKey: key }] : [];
+    });
+    const withHistory = new Set(history.map((i) => i.parkerKey));
+    return { parkers: imported.parkers, invoices: [...imported.invoices.filter((i) => !withHistory.has(i.parkerKey)), ...history] };
+  }
+
+  // New payments: the saved details stay, and the file updates the invoices it lists.
+  const parkers = new Map<string, NewParker>(savedParkers.map(({ id: _id, ...p }) => [keyOf(p.parker_code, p.name), p]));
+  const savedKeyByName = new Map([...parkers].map(([k, p]) => [p.name.toLowerCase(), k]));
+  const keyMap = new Map<string, string>();
+  for (const p of imported.parkers) {
+    const k = keyOf(p.parker_code, p.name);
+    const same = parkers.has(k) ? k : savedKeyByName.get(p.name.toLowerCase());
+    keyMap.set(k, same ?? k);
+    if (!same) parkers.set(k, p);
+  }
+  const invoices = imported.invoices.map((i) => ({ ...i, parkerKey: keyMap.get(i.parkerKey) ?? i.parkerKey }));
+  const listed = new Set(invoices.map((i) => `${i.parkerKey}|${i.due_date}`));
+  const billed = new Set(invoices.map((i) => i.parkerKey));
+  const kept = savedInvoices
+    .filter((i) => !listed.has(`${i.parkerKey}|${i.due_date}`) && !(i.period === BALANCE_ON_FILE && billed.has(i.parkerKey)))
+    .map(({ parkerName: _name, ...inv }) => inv);
+  return { parkers: [...parkers.values()], invoices: [...kept, ...invoices] };
+}
 
 /** Turn uploaded roster / payment tables into rows for the database. */
 export function rowsFromDatasets(property: string, roster?: Dataset, payments?: Dataset) {

@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactNode } from "react";
+import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DataProvider, useData } from "./context/DataContext";
@@ -26,16 +26,10 @@ function PageFallback() {
   );
 }
 
-/** Apres un lien de reinitialisation, demande le nouveau mot de passe avant le reste. */
-function RecoveryGate({ children }: { children: ReactNode }) {
-  const { recovering } = useAuth();
-  return recovering ? <SetNewPassword /> : <>{children}</>;
-}
-
 /** Redirige /app vers Voice AI si session Django avec proprietes actives, sinon Insights ou Upload. */
 function HomeRedirect() {
   const { mode } = useAuth();
-  const { reports } = useData();
+  const { reports, filesStatus } = useData();
   const { facilities, facilitiesLoading } = useFacility();
   const { search } = useLocation();
 
@@ -47,6 +41,8 @@ function HomeRedirect() {
     return <Navigate to={`/app/intercom${search}`} replace />;
   }
 
+  if (filesStatus === "loading") return <PageFallback />;
+
   return <Navigate to={reports.length ? "/app/insights" : "/app/data"} replace />;
 }
 
@@ -55,7 +51,6 @@ function App() {
     <ErrorBoundary>
       <AuthProvider>
         <DataProvider>
-          <RecoveryGate>
             <BrowserRouter>
               <Suspense fallback={<PageFallback />}>
                 <Routes>
@@ -78,7 +73,6 @@ function App() {
                 </Routes>
               </Suspense>
             </BrowserRouter>
-          </RecoveryGate>
         </DataProvider>
       </AuthProvider>
     </ErrorBoundary>

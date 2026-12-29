@@ -8,7 +8,7 @@ import { fetchFacilities, fetchVoiceDemoInfo, type BackendFacility } from "../..
 
 /** Coque applicative responsive : sidebar desktop, topbar globale et barre mobile fixe. */
 export function AppShell() {
-  const { isAuthenticated, ready, mode, activeOrgId } = useAuth();
+  const { isAuthenticated, mode, activeOrgId } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [facilities, setFacilities] = useState<BackendFacility[]>([]);
   const [facilitiesLoading, setFacilitiesLoading] = useState(mode === "django");
@@ -113,13 +113,6 @@ export function AppShell() {
     [setSearchParams],
   );
 
-  if (!ready) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-navy-900 text-sm text-slate-400">
-        Loading workspace...
-      </div>
-    );
-  }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }

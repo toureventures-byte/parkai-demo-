@@ -27,9 +27,9 @@ export default function Privacy() {
                 <strong className="font-medium text-white">Uploaded POS and Operational Exports:</strong>{" "}
                 CSV, Excel, and PDF files you upload from your PARCS, valet, LPR, or billing
                 systems, including transaction summaries, lane counts, validation logs, and monthly
-                parker rosters. We keep the information needed for your reports. Original files sent
-                to our servers are deleted once they have been read. A copy of a file may also stay
-                in your own browser, on your device, until you clear it.
+                parker rosters. We store the data read from these files so that every member of your
+                organization can see the same reports. The original files are not kept. You can remove
+                uploaded data at any time from the Upload page.
               </li>
               <li>
                 <strong className="font-medium text-white">Intercom Call Logs and Transcripts:</strong>{" "}
@@ -117,7 +117,8 @@ export default function Privacy() {
                   Speech Recognition, Voice Synthesis, and AI Providers:
                 </strong>{" "}
                 Transcription, voice generation, and language processing used to answer calls,
-                produce transcripts and summaries, and answer ParkGrid Intelligence questions.
+                produce transcripts and summaries, and answer ParkGrid Intelligence questions. To
+                answer them, the audit results shown on your screen are sent to the AI provider.
               </li>
               <li>
                 <strong className="font-medium text-white">Transactional Email Services:</strong>{" "}

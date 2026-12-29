@@ -21,7 +21,7 @@ ParkGrid is a no-hardware, software-only reporting and monthly-parker platform f
 - From upload to dashboard in under 60 seconds.
 
 ### Moment 2: Log in → manage monthly parkers
-- Simple demo login (one account; Supabase auth is fine).
+- Simple demo login (one account).
 - Roster: view, add and remove parkers (name, company, email, vehicle, plate, space type, rate, start, contract end, access card).
 - Import roster + payment history from Excel.
 - AI flags on the roster, each with a reason:
@@ -47,7 +47,7 @@ Source of truth: getparkgrid.com.
 
 ## Stack (keep it)
 - React + Vite, Recharts, SheetJS; hosted on Vercel; code on GitHub.
-- Supabase for login and saving the roster.
+- ParkGrid API (Django, PostgreSQL) for login, the roster and the uploaded files.
 - An AI API for column mapping, audit summaries and Ask ParkGrid. API keys live in Vercel environment variables, never in the code.
 
 ## Rules
