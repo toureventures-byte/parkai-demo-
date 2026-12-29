@@ -11,6 +11,7 @@ import { FIELDS, KIND_LABELS, REQUIRED, requiredMet } from "../lib/detect";
 import { redactCards } from "../lib/cardGuard";
 import type { Dataset, DatasetKind } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
+import { useFacility } from "../components/layout/facilityContext";
 import { LoadingData } from "../components/ui/LoadingData";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { toText } from "../lib/values";
@@ -73,6 +74,7 @@ function MappingTable({ ds }: { ds: Dataset }) {
 function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) {
   const { removeDataset, setKind, setProperty, reimport } = useData();
   const { canEditData } = useAuth();
+  const { linkTo } = useFacility();
   const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState(false);
   const ok = requiredMet(ds.kind, ds.mapping);
@@ -134,7 +136,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
           ds.importError ? (
             <span className="flex items-center gap-1 text-rose-300"><AlertTriangle className="h-3.5 w-3.5" /> Couldn't import: {ds.importError}</span>
           ) : ds.imported ? (
-            <Link to={`/app/monthly?p=${encodeURIComponent(ds.property)}`} className="flex items-center gap-1 text-emerald-300 hover:text-emerald-200">
+            <Link to={linkTo("/app/monthly", ds.property)} className="flex items-center gap-1 text-emerald-300 hover:text-emerald-200">
               <CheckCircle2 className="h-3.5 w-3.5" /> {ds.imported} parkers imported to Monthly parkers
             </Link>
           ) : null
@@ -163,10 +165,12 @@ export default function UploadData() {
   } = useData();
   const { canEditData } = useAuth();
   const [confirming, setConfirming] = useState(false);
+  const { facilities } = useFacility();
   const [sharing, setSharing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const properties = [...new Set(datasets.map((d) => d.property))];
+  const known = [...new Set([...facilities.map((f) => f.name), ...properties])];
   const usable = datasets.filter((d) => requiredMet(d.kind, d.mapping));
 
   const onDrop = (e: DragEvent) => {
@@ -293,7 +297,7 @@ export default function UploadData() {
             )}
           </div>
           <div className="space-y-3">
-            {datasets.map((d) => <DatasetCard key={d.id} ds={d} properties={properties} />)}
+            {datasets.map((d) => <DatasetCard key={d.id} ds={d} properties={known} />)}
           </div>
           {reports.length > 0 && (
             <div className="mt-6 flex justify-end">

@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Building2,
+  LayoutDashboard,
   MessageSquare,
   UploadCloud,
   BarChart3,
@@ -18,6 +19,10 @@ import { useDialogAccessibility } from "../intercom/useDialogAccessibility";
 const VOICE_DEMO_PATH = "/app/voice-demo";
 
 const navSections = [
+  {
+    label: "",
+    items: [{ to: "/app", label: "Overview", icon: LayoutDashboard }],
+  },
   {
     label: "Operations",
     items: [
@@ -65,8 +70,8 @@ function NavLinks({ showVoiceDemo, showSettings, collapsed = false, onNavigate }
   return (
     <>
       {sections.map((section) => (
-        <div key={section.label} className="mb-5">
-          {!collapsed && (
+        <div key={section.label} className={section.label ? "mb-5" : "mb-4"}>
+          {!collapsed && section.label && (
             <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               {section.label}
             </p>
@@ -76,6 +81,7 @@ function NavLinks({ showVoiceDemo, showSettings, collapsed = false, onNavigate }
               <NavLink
                 key={item.to}
                 to={`${item.to}${suffix}`}
+                end={item.to === "/app"}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   clsx(

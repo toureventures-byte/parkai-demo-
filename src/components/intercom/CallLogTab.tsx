@@ -180,7 +180,7 @@ export function CallLogTab({
       ) : (
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           <Card className="p-4">
-            <p className="text-xs font-medium text-slate-400">Today's auto-opens</p>
+            <p className="text-xs font-medium text-slate-400">Gates opened today</p>
             <p className="mt-1.5 text-2xl font-semibold text-white tabular-nums">
               {formatNumberUS(opensToday)} / {formatNumberUS(dailyCap)}
             </p>
@@ -195,13 +195,13 @@ export function CallLogTab({
             </div>
             <p className="mt-2 truncate text-xs text-slate-400">
               {capReached
-                ? "Cap reached - calls transfer to team"
-                : `Resets 00:00 ${facilityTimezone}`}
+                ? "Daily limit reached: calls go to your team"
+                : "Daily limit, resets at midnight"}
             </p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-xs font-medium text-slate-400">Autonomous resolution</p>
+            <p className="text-xs font-medium text-slate-400">Solved without staff</p>
             <p className="mt-1.5 text-2xl font-semibold text-white tabular-nums">
               {stats && stats.autonomous_resolution_rate !== null
                 ? `${stats.autonomous_resolution_rate.toFixed(1)}%`
@@ -209,21 +209,21 @@ export function CallLogTab({
             </p>
             <p className="mt-2 text-xs text-slate-400 tabular-nums">
               {stats && stats.eligible_calls_today > 0
-                ? `${formatNumberUS(stats.opens_today)} of ${formatNumberUS(stats.eligible_calls_today)} eligible calls`
+                ? `${formatNumberUS(stats.opens_today)} of ${formatNumberUS(stats.eligible_calls_today)} calls`
                 : "No calls today"}
             </p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-xs font-medium text-slate-400">Human transfers</p>
+            <p className="text-xs font-medium text-slate-400">Sent to your team</p>
             <p className="mt-1.5 text-2xl font-semibold text-white tabular-nums">
               {stats ? formatNumberUS(stats.human_transfers_today) : "0"}
             </p>
-            <p className="mt-2 text-xs text-slate-400">Requested agent or policy limit</p>
+            <p className="mt-2 text-xs text-slate-400">The caller asked, or a rule required it</p>
           </Card>
 
           <Card className="p-4">
-            <p className="text-xs font-medium text-slate-400">Gate response (p95)</p>
+            <p className="text-xs font-medium text-slate-400">Gate response time</p>
             <p className="mt-1.5 text-2xl font-semibold text-white tabular-nums">
               {stats && stats.parcs_p95_latency_ms !== null
                 ? `${formatNumberUS(stats.parcs_p95_latency_ms)} ms`
@@ -236,10 +236,10 @@ export function CallLogTab({
               )}
             >
               {stats
-                ? `${formatNumberUS(stats.hardware_errors_today)} hardware error${
+                ? `${formatNumberUS(stats.hardware_errors_today)} gate error${
                     stats.hardware_errors_today === 1 ? "" : "s"
                   } today`
-                : "0 hardware errors today"}
+                : "0 gate errors today"}
             </p>
           </Card>
         </div>

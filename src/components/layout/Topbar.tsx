@@ -1,27 +1,22 @@
 import { Check, ChevronDown, Menu } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
-import { useData } from "../../context/DataContext";
 import { useFacility } from "./facilityContext";
+
+/** Pages about one property. The others cover the whole organization. */
+const PROPERTY_PAGES = new Set(["/app/intercom", "/app/monthly", "/app/insights"]);
 
 /** En-tete global avec selecteur de propriete synchronise (?facility=), statut et role reel. */
 export function Topbar({ menuOpen: navOpen, onOpenMenu }: { menuOpen: boolean; onOpenMenu: () => void }) {
-  const { userName, userRole, mode, logout, organizationName, organizations, activeOrgId, switchOrganization } = useAuth();
+  const { userName, userRole, logout, organizationName, organizations, activeOrgId, switchOrganization } = useAuth();
   const [switchError, setSwitchError] = useState("");
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { reports } = useData();
-  const {
-    facilities,
-    selectedFacilityId,
-    selectedFacility,
-    setSelectedFacilityId,
-    facilitiesLoading,
-    facilitiesError,
-  } = useFacility();
+  const followsProperty = PROPERTY_PAGES.has(useLocation().pathname.replace(/\/$/, ""));
+  const { properties, selectedProperty, selectProperty, facilitiesLoading, facilitiesError } = useFacility();
 
   return (
     <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-navy-900/90 px-4 py-2.5 backdrop-blur-md md:px-6">
@@ -37,62 +32,34 @@ export function Topbar({ menuOpen: navOpen, onOpenMenu }: { menuOpen: boolean; o
           <Menu className="h-5 w-5" />
         </button>
 
-        {mode === "django" ? (
-          facilitiesLoading ? (
-            <div
-              aria-hidden="true"
-              className="h-9 w-48 max-w-full animate-pulse rounded-md bg-white/[0.06]"
-            />
-          ) : facilities.length > 0 ? (
-            <div className="flex min-w-0 items-center gap-2.5">
-              <label htmlFor="global-facility-select" className="sr-only">
-                Active property
-              </label>
-              <select
-                id="global-facility-select"
-                value={selectedFacilityId}
-                onChange={(e) => setSelectedFacilityId(e.target.value)}
-                className="min-h-[38px] w-full max-w-[155px] truncate rounded-md border border-white/10 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-white/20 focus:border-electric-400 focus:outline-none min-[390px]:max-w-[210px] sm:max-w-[260px] sm:text-sm"
-              >
-                {facilities.map((facility) => (
-                  <option key={facility.id} value={facility.id}>
-                    {facility.name} ({facility.timezone})
-                  </option>
-                ))}
-              </select>
-              {selectedFacility && (
-                <span className="hidden truncate text-xs text-slate-400 tabular-nums lg:inline">
-                  {selectedFacility.timezone}
-                </span>
-              )}
-            </div>
-          ) : (
-            <span className="truncate text-xs text-slate-400">No properties configured</span>
-          )
+        {!followsProperty ? (
+          <span className="truncate text-sm font-medium text-slate-300">{organizationName ?? "ParkGrid"}</span>
+        ) : facilitiesLoading ? (
+          <div aria-hidden="true" className="h-9 w-48 max-w-full animate-pulse rounded-md bg-white/[0.06]" />
+        ) : properties.length > 0 ? (
+          <>
+            <label htmlFor="global-facility-select" className="sr-only">
+              Active property
+            </label>
+            <select
+              id="global-facility-select"
+              value={selectedProperty?.key ?? ""}
+              onChange={(e) => selectProperty(e.target.value)}
+              className="min-h-[38px] w-full max-w-[190px] truncate rounded-md border border-white/10 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-white/20 focus:border-electric-400 focus:outline-none min-[390px]:max-w-[230px] sm:max-w-[300px] sm:text-sm"
+            >
+              {properties.map((p) => (
+                <option key={p.key} value={p.key}>{p.name}</option>
+              ))}
+            </select>
+          </>
         ) : (
-          <span className="truncate text-xs text-slate-400">
-            {reports.length
-              ? `${reports.length} propert${reports.length > 1 ? "ies" : "y"} loaded`
-              : "Operator console"}
-          </span>
+          <span className="truncate text-xs text-slate-400">No properties yet</span>
         )}
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
-        {mode === "django" ? (
-          <Badge
-            tone={facilitiesError ? "warning" : "success"}
-            dot
-            className="hidden sm:inline-flex"
-          >
-            {facilitiesError ? "Connection issue" : "Live console"}
-          </Badge>
-        ) : (
-          <Badge tone="neutral" dot className="hidden sm:inline-flex">
-            {reports.length
-              ? `${reports.length} propert${reports.length > 1 ? "ies" : "y"} loaded`
-              : "No data loaded"}
-          </Badge>
+        {facilitiesError != null && (
+          <Badge tone="warning" dot className="hidden sm:inline-flex">Connection issue</Badge>
         )}
 
         <div className="relative">

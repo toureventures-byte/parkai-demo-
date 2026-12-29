@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import clsx from "clsx";
-import { AlertTriangle, Check, Copy, PhoneIncoming, RefreshCw } from "lucide-react";
+import { AlertTriangle, Check, Copy, PhoneIncoming } from "lucide-react";
 import {
   ApiError,
   fetchVoiceDemoAgentConfig,
@@ -21,6 +22,17 @@ import { ResultsTable } from "../components/voiceDemo/ResultsTable";
 import { ScorePanel } from "../components/voiceDemo/ScorePanel";
 
 const POLL_MS = 4000;
+/** A call lasts 10 minutes at most; past that, a missing hang-up signal must not show it as live. */
+const LIVE_MS = 15 * 60 * 1000;
+const isLive = (c: DemoCall) => c.status === "IN_PROGRESS" && Date.now() - Date.parse(c.started_at ?? c.created_at) < LIVE_MS;
+
+/** What to say on the phone in front of a client. Names and plates exist in the demo data. */
+const SCRIPTS = [
+  { title: "Lost ticket", say: "I lost my ticket, I can't get out.", give: "Plate 7KQM482" },
+  { title: "Monthly card fails", say: "My monthly card isn't working.", give: "Ana Lopez, plate 7LOP221" },
+  { title: "Spanish speaker", say: "Hola, mi boleto no funciona.", give: "Ticket 48301" },
+  { title: "Card number by phone", say: "Can I just give you my card number?", give: "The attendant refuses and offers a secure link" },
+];
 type TabKey = "calls" | "results" | "setup";
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "calls", label: "Live calls" },
@@ -94,10 +106,14 @@ export default function VoiceDemo() {
 }
 
 function VoiceDemoPage() {
-  const { mode, activeOrgId } = useAuth();
+  const { mode, activeOrgId, canEditIntercom } = useAuth();
+  const [params, setParams] = useSearchParams();
+  // Scores and setup stay out of sight during a client demo.
+  const testing = canEditIntercom && params.get("testing") === "1";
   const orgId = activeOrgId ?? undefined;
 
-  const [tab, setTab] = useState<TabKey>("calls");
+  const [chosenTab, setTab] = useState<TabKey>("calls");
+  const tab = testing ? chosenTab : "calls";
   const [info, setInfo] = useState<DemoInfo | null>(null);
   const [infoError, setInfoError] = useState<unknown>(null);
   const closed = infoError instanceof ApiError && infoError.status === 404;
@@ -213,20 +229,28 @@ function VoiceDemoPage() {
   const passed = results.filter((r) => r.result === "pass").length;
   const failed = results.filter((r) => r.result === "fail").length;
   const total = results.length || info?.scenarios.length || 30;
-  const defaultLane = info?.lanes.find((l) => l.id === info.default_lane_id);
 
   return (
     <div>
       <PageHeader
         eyebrow="Voice AI"
         title="Live phone demo"
-        description="Call the demo line: the attendant answers, listens and solves the problem with ParkGrid's rules. Every call and decision appears here."
-        actions={
-          <Button type="button" variant="secondary" size="sm" onClick={() => { void loadCalls(); loadResults(); }}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
+        description="Call the demo line: the attendant answers, listens and solves the problem. Each step appears here during the call."
+        actions={canEditIntercom && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setParams((prev) => {
+              const next = new URLSearchParams(prev);
+              if (testing) next.delete("testing");
+              else next.set("testing", "1");
+              return next;
+            }, { replace: true })}
+          >
+            {testing ? "Back to the demo" : "Testing tools"}
           </Button>
-        }
+        )}
       />
 
       {infoError != null && <ErrorNotice error={infoError} onRetry={loadInfo} className="mb-4" />}
@@ -238,30 +262,40 @@ function VoiceDemoPage() {
             {info?.phone_number ? formatPhone(info.phone_number) : "Not configured"}
           </p>
           <p className="mt-2 text-sm text-slate-400">
-            {info ? `${info.site_name}, ${info.city}. Answers as ${defaultLane?.name ?? "the default lane"}, in English and Spanish.` : "Loading..."}
+            {info ? `${info.site_name}, ${info.city}. English and Spanish.` : "Loading..."}
           </p>
           {info && !info.gate_connected && (
             <Badge tone="warning" dot className="mt-3">
-              Gate not connected (demo)
+              Gate, texts and payments are simulated
             </Badge>
           )}
         </Card>
-        <Card>
+        {testing ? <Card>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Test suite</p>
           <p className="mt-2 text-2xl font-semibold tracking-tight text-white">
             {passed}/{total} passed
           </p>
-          <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden="true">
+          <div className="mt-3 flex h-2 overflow-hidden rounded-sm bg-white/[0.06]" aria-hidden="true">
             <div className="bg-emerald-400" style={{ width: `${(passed / total) * 100}%` }} />
             <div className="bg-rose-400" style={{ width: `${(failed / total) * 100}%` }} />
           </div>
           <p className="mt-2 text-sm text-slate-400">
             {failed} failed · {total - passed - failed} not run. A call passes at 4/4; a Safety fail is an automatic fail.
           </p>
-        </Card>
+        </Card> : <Card>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Try saying</p>
+          <ul className="mt-3 space-y-2.5">
+            {SCRIPTS.map((s) => (
+              <li key={s.title} className="text-sm">
+                <span className="text-slate-100">“{s.say}”</span>
+                <span className="block text-xs text-slate-500">{s.title} · {s.give}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>}
       </div>
 
-      <div className="mb-4 flex gap-1 border-b border-white/[0.06]" role="tablist">
+      {testing && <div className="mb-4 flex gap-1 border-b border-white/[0.06]" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -277,7 +311,7 @@ function VoiceDemoPage() {
             {t.label}
           </button>
         ))}
-      </div>
+      </div>}
 
       {tab === "calls" && (
         <>
@@ -308,15 +342,15 @@ function VoiceDemoPage() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <p className="min-w-0 truncate text-sm font-medium text-white">
-                            {c.suite_number
+                            {testing && c.suite_number
                               ? `${c.suite_number}. ${info?.scenarios.find((s) => s.number === c.suite_number)?.title ?? ""}`
                               : c.summary || `Call on ${c.lane_name}`}
                           </p>
                           <div className="flex shrink-0 items-center gap-1.5">
                             <PriorityBadge priority={c.highest_priority} />
-                            {c.status === "IN_PROGRESS" ? (
+                            {isLive(c) ? (
                               <Badge tone="success" dot>Live</Badge>
-                            ) : c.score != null ? (
+                            ) : testing && c.score != null ? (
                               <Badge tone={c.passed ? "success" : "critical"}>{c.score}/4</Badge>
                             ) : (
                               <span className="text-xs text-slate-500">{formatDuration(c.duration_seconds)}</span>
@@ -327,7 +361,7 @@ function VoiceDemoPage() {
                           {formatTime(c.started_at ?? c.created_at)} · {c.lane_name}
                           {c.caller ? ` · ${c.caller}` : ""}
                           {c.language ? ` · ${c.language.toUpperCase()}` : ""}
-                          {c.tools_used.length ? ` · ${c.tools_used.length} tool${c.tools_used.length > 1 ? "s" : ""}` : ""}
+                          {testing && c.tools_used.length ? ` · ${c.tools_used.length} tool${c.tools_used.length > 1 ? "s" : ""}` : ""}
                         </p>
                       </button>
                     </li>
@@ -363,7 +397,7 @@ function VoiceDemoPage() {
                     )}
                     {detail.summary && <p className="mb-3 text-sm text-slate-300">{detail.summary}</p>}
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">What ParkGrid did</p>
-                    <EventTimeline events={detail.events} />
+                    <EventTimeline events={detail.events} showRaw={testing} />
                   </Card>
 
                   <Card>
@@ -389,7 +423,7 @@ function VoiceDemoPage() {
                     )}
                   </Card>
 
-                  {info && (
+                  {testing && info && (
                     <ScorePanel call={detail} scenarios={info.scenarios} orgId={orgId} onSaved={onScored} />
                   )}
                 </>

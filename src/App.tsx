@@ -1,14 +1,14 @@
 import { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
-import { DataProvider, useData } from "./context/DataContext";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { DataProvider } from "./context/DataContext";
 import { AppShell } from "./components/layout/AppShell";
-import { useFacility } from "./components/layout/facilityContext";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import SetNewPassword from "./pages/SetNewPassword";
 
+const Overview = lazy(() => import("./pages/Overview"));
 const Intercom = lazy(() => import("./pages/Intercom"));
 const Insights = lazy(() => import("./pages/Insights"));
 const AIAssistant = lazy(() => import("./pages/AIAssistant"));
@@ -28,26 +28,6 @@ function PageFallback() {
   );
 }
 
-/** Redirige /app vers Voice AI si session Django avec proprietes actives, sinon Insights ou Upload. */
-function HomeRedirect() {
-  const { mode } = useAuth();
-  const { reports, filesStatus } = useData();
-  const { facilities, facilitiesLoading } = useFacility();
-  const { search } = useLocation();
-
-  if (mode === "django" && facilitiesLoading) {
-    return <PageFallback />;
-  }
-
-  if (mode === "django" && facilities.some((f) => f.is_active)) {
-    return <Navigate to={`/app/intercom${search}`} replace />;
-  }
-
-  if (filesStatus === "loading") return <PageFallback />;
-
-  return <Navigate to={reports.length ? "/app/insights" : "/app/data"} replace />;
-}
-
 function App() {
   return (
     <ErrorBoundary>
@@ -65,7 +45,7 @@ function App() {
                   <Route path="/invite" element={<Invite />} />
 
                   <Route path="/app" element={<AppShell />}>
-                    <Route index element={<HomeRedirect />} />
+                    <Route index element={<Overview />} />
                     <Route path="intercom" element={<Intercom />} />
                     <Route path="voice-demo" element={<VoiceDemo />} />
                     <Route path="data" element={<UploadData />} />

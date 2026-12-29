@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { BarChart, Bar, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { Loader2, AlertTriangle, FileSpreadsheet } from "lucide-react";
 import clsx from "clsx";
@@ -9,6 +9,8 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
+import { useFacility } from "../components/layout/facilityContext";
+import { NoPropertyData } from "../components/ui/NoPropertyData";
 import { LoadingData } from "../components/ui/LoadingData";
 import { fmtKpi, fmtPeriod, SEVERITY_LABEL, SEVERITY_TONE } from "../lib/format";
 import { fmtDay, money, sum } from "../lib/values";
@@ -201,24 +203,23 @@ function MonthlyFlags({ report }: { report: PropertyReport }) {
 
 export default function Insights() {
   const { reports, datasets, aiStatus, summaries, filesStatus } = useData();
-  const [params, setParams] = useSearchParams();
+  const { canEditData } = useAuth();
+  const { selectedProperty } = useFacility();
   const [downloading, setDownloading] = useState(false);
-  const current = reports.find((r) => r.property === params.get("p")) ?? reports[0];
+  const current = reports.find((r) => r.property === selectedProperty?.dataName);
 
   if (!current && filesStatus === "loading") return <LoadingData />;
   if (!current) {
     return (
-      <div className="mx-auto max-w-xl py-16 text-center">
-        <FileSpreadsheet className="mx-auto h-10 w-10 text-electric-400" />
-        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-electric-400">
-          ParkGrid Audit
-        </p>
-        <h1 className="mt-1 text-xl font-semibold text-white">No data yet</h1>
-        <p className="mt-2 text-sm text-slate-400">Upload a ticket export, PARCS file, daily report or monthly roster, and ParkGrid builds the dashboard and audit here.</p>
-        <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
-          Upload data
-        </Link>
-      </div>
+      <NoPropertyData
+        icon={FileSpreadsheet}
+        product="ParkGrid Audit"
+        title={selectedProperty ? `No files for ${selectedProperty.name}` : "No data yet"}
+        detail="Upload a ticket export, PARCS file, daily report or monthly roster, and ParkGrid builds the dashboard and audit here."
+        withData={reports.map((r) => r.property)}
+      >
+        {canEditData && <Link to="/app/data" className="inline-flex min-h-[40px] items-center rounded-lg bg-electric-200 px-5 py-2 text-sm font-semibold text-ink hover:bg-electric-100">Upload data</Link>}
+      </NoPropertyData>
     );
   }
 
@@ -236,7 +237,7 @@ export default function Insights() {
     <div>
       <PageHeader
         eyebrow={`ParkGrid Audit · ${current.sources.length === 1 ? "1 file" : `${current.sources.length} files`}`}
-        title={current.property}
+        title={selectedProperty?.name ?? current.property}
         description={[fmtPeriod(current.period), current.monthly ? `as of ${fmtDay(current.asOf)}` : ""].filter(Boolean).join(" · ")}
         actions={
           <>
@@ -250,24 +251,6 @@ export default function Insights() {
         }
       />
 
-      {reports.length > 1 && (
-        <div className="mb-6 flex flex-wrap gap-2">
-          {reports.map((r) => (
-            <button
-              key={r.property}
-              onClick={() => setParams({ p: r.property })}
-              className={clsx(
-                "rounded-md px-4 py-1.5 text-sm transition-colors",
-                r.property === current.property ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 ring-1 ring-inset ring-white/10 hover:bg-white/[0.08]",
-              )}
-            >
-              {r.property}
-              {r.findings.some((f) => f.severity === "high") && <span className={clsx("ml-2 inline-block h-1.5 w-1.5 rounded-sm align-middle", r.property === current.property ? "bg-rose-600" : "bg-rose-400")} />}
-            </button>
-          ))}
-        </div>
-      )}
-
       {aiStatus === "offline" && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-2.5 text-xs text-amber-200">
           <AlertTriangle className="h-3.5 w-3.5" /> ParkGrid AI isn't connected, so summaries come straight from the audit. Dashboards and findings are unaffected.
@@ -278,7 +261,7 @@ export default function Insights() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className={clsx("grid grid-cols-2 gap-4", current.kpis.length % 4 && current.kpis.length % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {current.kpis.slice(0, 12).map((k) => (
               <Card key={k.key + k.label}>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{k.label}</p>

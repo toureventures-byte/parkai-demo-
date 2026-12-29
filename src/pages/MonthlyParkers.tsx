@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Search, Trash2, CheckCircle2, Loader2, X, Users, AlertTriangle } from "lucide-react";
 import clsx from "clsx";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -8,6 +8,9 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { useData } from "../context/DataContext";
 import { useAuth } from "../context/AuthContext";
+import { useFacility } from "../components/layout/facilityContext";
+import { LoadingData } from "../components/ui/LoadingData";
+import { NoPropertyData } from "../components/ui/NoPropertyData";
 import { SEVERITY_TONE } from "../lib/format";
 import { fmtDay, money } from "../lib/values";
 import type { MonthlyParker } from "../lib/types";
@@ -128,15 +131,15 @@ function FlagList({ parker }: { parker: MonthlyParker }) {
 export default function MonthlyParkers() {
   const { reports, monthly, monthlyStatus, monthlyError, removeParker, markPaid } = useData();
   const { canEditData } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const { selectedProperty } = useFacility();
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<{ row: ParkerRow; name: string } | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
 
-  const properties = useMemo(() => reports.filter((r) => r.monthly).map((r) => r.property), [reports]);
-  const property = properties.includes(params.get("p") ?? "") ? params.get("p")! : properties[0];
+  // Same name as the uploaded files, so a parker added by hand joins the imported ones.
+  const property = selectedProperty?.dataName ?? selectedProperty?.name;
   const report = reports.find((r) => r.property === property);
   const rowsByCode = useMemo(() => {
     const m = new Map<string, ParkerRow>();
@@ -201,23 +204,24 @@ export default function MonthlyParkers() {
     </div>
   );
 
+  if (!report?.monthly && monthlyStatus === "loading") return <LoadingData />;
   if (!report?.monthly) {
+    const withData = reports.filter((r) => r.monthly).map((r) => r.property);
     return (
-      <div className="mx-auto max-w-xl py-16 text-center">
-        <Users className="mx-auto h-10 w-10 text-electric-400" />
-        <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-electric-400">
-          ParkGrid Monthly
-        </p>
-        <h1 className="mt-1 text-xl font-semibold text-white">No monthly parkers yet</h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Upload your monthly roster (and payment history, if you have it) as Excel or CSV. ParkGrid imports it here and flags late payments, past-due accounts and renewals.
-        </p>
-        {monthlyStatus === "loading" && <p className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading your roster…</p>}
-        {monthlyError && <p className="mt-4 text-sm text-rose-300">{monthlyError}</p>}
-        <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
-          Upload a roster
-        </Link>
-      </div>
+      <>
+        <NoPropertyData
+          icon={Users}
+          product="ParkGrid Monthly"
+          title={selectedProperty ? `No monthly parkers for ${selectedProperty.name}` : "No monthly parkers yet"}
+          detail="Upload your monthly roster, with the payment history if you have it. ParkGrid flags late payments, past-due accounts and renewals."
+          withData={withData}
+        >
+          {monthlyError && <p className="w-full text-sm text-rose-300">{monthlyError}</p>}
+          {canEditData && <Link to="/app/data" className="inline-flex min-h-[40px] items-center rounded-lg bg-electric-200 px-5 py-2 text-sm font-semibold text-ink hover:bg-electric-100">Upload a roster</Link>}
+          {canEditData && property && <Button variant="secondary" onClick={() => setAdding(true)}>Add a parker</Button>}
+        </NoPropertyData>
+        {adding && property && <AddParkerDialog property={property} onClose={() => setAdding(false)} />}
+      </>
     );
   }
 
@@ -225,8 +229,8 @@ export default function MonthlyParkers() {
     <div>
       <PageHeader
         eyebrow="ParkGrid Monthly"
-        title={property}
-        description={`${report.monthly.activeCount} active parkers · ${report.monthly.currentPeriod ? `billing period ${report.monthly.currentPeriod} · ` : ""}as of ${fmtDay(report.asOf)}`}
+        title={selectedProperty?.name ?? report.property}
+        description={`${report.monthly.activeCount} active parker${report.monthly.activeCount === 1 ? "" : "s"} · ${report.monthly.currentPeriod ? `billing period ${report.monthly.currentPeriod} · ` : ""}as of ${fmtDay(report.asOf)}`}
         actions={
           <>
             {busy && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label="Saving" />}
@@ -234,14 +238,6 @@ export default function MonthlyParkers() {
           </>
         }
       />
-
-      {properties.length > 1 && (
-        <div className="mb-5 flex flex-wrap gap-2">
-          {properties.map((p) => (
-            <button key={p} onClick={() => setParams({ p })} className={clsx("rounded-md px-4 py-1.5 text-sm", p === property ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 ring-1 ring-inset ring-white/10 hover:bg-white/[0.08]")}>{p}</button>
-          ))}
-        </div>
-      )}
 
       {monthlyError && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-500/20 bg-rose-500/5 px-4 py-2.5 text-sm text-rose-200">

@@ -78,9 +78,9 @@ function describeEvent(e: DemoEvent): { text: string; tone: Tone; badge: string 
 }
 
 /** What ParkGrid did during the call, in order: each tool call the agent made and the answer. */
-export function EventTimeline({ events }: { events: DemoEvent[] }) {
+export function EventTimeline({ events, showRaw = false }: { events: DemoEvent[]; showRaw?: boolean }) {
   if (events.length === 0) {
-    return <p className="text-xs text-slate-500">No tool calls yet.</p>;
+    return <p className="text-xs text-slate-500">Nothing yet: the attendant is still listening.</p>;
   }
   return (
     <ol className="space-y-2">
@@ -102,12 +102,12 @@ export function EventTimeline({ events }: { events: DemoEvent[] }) {
                 {d.badge}
               </Badge>
             </div>
-            <details className="mt-1">
+            {showRaw && <details className="mt-1">
               <summary className="cursor-pointer text-[11px] text-slate-500 hover:text-slate-300">Raw data</summary>
               <pre className="mt-1 max-h-48 overflow-auto rounded bg-black/30 p-2 font-mono text-[11px] text-slate-300">
                 {JSON.stringify({ args: e.args, result: e.result }, null, 2)}
               </pre>
-            </details>
+            </details>}
           </li>
         );
       })}

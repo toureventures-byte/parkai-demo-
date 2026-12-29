@@ -5,11 +5,14 @@ import { Topbar } from "./Topbar";
 import { FacilityContext } from "./facilityContext";
 import { Button } from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
+import { useData } from "../../context/DataContext";
+import { listProperties } from "../../lib/properties";
 import { fetchFacilities, fetchVoiceDemoInfo, type BackendFacility } from "../../lib/backendApi";
 
 /** Coque applicative responsive : sidebar desktop, topbar globale et menu lateral sur mobile. */
 export function AppShell() {
-  const { isAuthenticated, mode, activeOrgId, canEditIntercom, organizations, email, logout } = useAuth();
+  const { isAuthenticated, mode, activeOrgId, canEditIntercom, organizations, organizationName, switchOrganization, email, logout } = useAuth();
+  const { reports, filesStatus, monthlyStatus } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
   const [facilities, setFacilities] = useState<BackendFacility[]>([]);
   const [facilitiesLoading, setFacilitiesLoading] = useState(mode === "django");
@@ -71,49 +74,51 @@ export function AppShell() {
 
   const showVoiceDemo = mode === "django" && activeOrgId !== null && demoOrgId === activeOrgId;
 
-  const urlFacilityId = searchParams.get("facility") ?? "";
+  const properties = useMemo(() => listProperties(facilities, reports.map((r) => r.property)), [facilities, reports]);
+  const urlKey = searchParams.get("facility") ?? "";
+  // Links without a property keep the last one chosen.
+  const [lastKey, setLastKey] = useState("");
+  const loaded = !facilitiesLoading && filesStatus !== "loading" && monthlyStatus !== "loading";
 
-  const selectedFacility = useMemo(() => {
-    if (!facilities.length) return null;
-    if (urlFacilityId) {
-      const matched = facilities.find((f) => f.id === urlFacilityId);
-      if (matched) return matched;
-    }
-    return facilities.find((f) => f.is_active) ?? facilities[0];
-  }, [facilities, urlFacilityId]);
+  const selectedProperty = useMemo(() => {
+    const byKey = (key: string) => (key ? properties.find((p) => p.key === key) : undefined);
+    return byKey(urlKey) ?? byKey(lastKey) ?? properties.find((p) => p.dataName) ?? properties[0] ?? null;
+  }, [properties, urlKey, lastKey]);
+  const selectedKey = selectedProperty?.key ?? "";
+  const selectedFacility = selectedProperty?.facility ?? null;
 
-  const selectedFacilityId = selectedFacility?.id ?? "";
-
-  // Synchronise ?facility= des que la propriete active est connue si l'URL est absente ou obsolete.
+  // Puts the property in the address once everything is known, so the page can be shared or reloaded.
   useEffect(() => {
-    if (!selectedFacilityId) return;
-    if (urlFacilityId === selectedFacilityId) return;
+    if (!loaded || !selectedKey) return;
+    setLastKey(selectedKey);
+    if (urlKey === selectedKey) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.set("facility", selectedFacilityId);
+        next.set("facility", selectedKey);
         return next;
       },
       { replace: true },
     );
-  }, [selectedFacilityId, urlFacilityId, setSearchParams]);
+  }, [loaded, selectedKey, urlKey, setSearchParams]);
 
-  const setSelectedFacilityId = useCallback(
-    (facilityId: string) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (facilityId) {
-            next.set("facility", facilityId);
-          } else {
-            next.delete("facility");
-          }
-          return next;
-        },
-        { replace: false },
-      );
+  const selectProperty = useCallback(
+    (key: string) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("facility", key);
+        return next;
+      });
     },
     [setSearchParams],
+  );
+
+  const linkTo = useCallback(
+    (path: string, dataName: string) => {
+      const key = properties.find((p) => p.dataName === dataName)?.key ?? `file:${dataName}`;
+      return `${path}?facility=${encodeURIComponent(key)}`;
+    },
+    [properties],
   );
 
   if (!isAuthenticated) {
@@ -133,13 +138,36 @@ export function AppShell() {
     );
   }
 
+  if (organizations?.find((o) => o.organization_id === activeOrgId)?.paused) {
+    const open = organizations.filter((o) => !o.paused);
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-navy-900 px-4">
+        <div className="max-w-sm text-center">
+          <img src="/parkgrid-mark.png" alt="ParkGrid" className="mx-auto h-10 w-10 object-contain" />
+          <h1 className="mt-4 text-xl font-semibold text-white">{organizationName} is paused</h1>
+          <p className="mt-2 text-sm text-slate-400">
+            Your data is safe. To open it again, write to{" "}
+            <a href="mailto:support@getparkgrid.com" className="text-electric-300 hover:text-electric-200">support@getparkgrid.com</a>.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {open.map((o) => <Button key={o.organization_id} onClick={() => void switchOrganization(o.organization_id)}>Open {o.organization_name}</Button>)}
+            <Button variant="secondary" onClick={() => void logout()}>Sign out</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <FacilityContext.Provider
       value={{
         facilities,
-        selectedFacilityId,
+        properties,
+        selectedProperty,
+        selectProperty,
+        linkTo,
+        selectedFacilityId: selectedFacility?.id ?? "",
         selectedFacility,
-        setSelectedFacilityId,
         facilitiesLoading,
         facilitiesError,
         reloadFacilities,

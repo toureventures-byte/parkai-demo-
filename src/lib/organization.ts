@@ -72,6 +72,9 @@ export const joinOrganization = (token: string) => request("/invitations/join", 
 export async function acceptInvitation(token: string, fullName: string, password: string): Promise<void> {
   storeAuthSession(await request<AuthTokenResponse>("/invitations/accept", "POST", { token, full_name: fullName, password }));
 }
+/** Calls answered and gates opened today, over every property. */
+export const fetchCallsToday = () => request<{ calls: number; opened: number }>("/intercom/today");
+
 export const rememberOrganization = (id: string) => request("/auth/switch-organization", "POST", { organization_id: id });
 
 export const createProperty = (p: PropertyInput) => request<BackendFacility>("/facilities", "POST", p);

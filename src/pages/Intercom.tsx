@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import { fetchIntercomLanes, fetchIntercomPolicy } from "../lib/backendApi";
 import type { IntercomLane, IntercomPolicy } from "../lib/intercomTypes";
@@ -17,8 +17,8 @@ type IntercomTabKey = "calls" | "lanes" | "policy";
 
 const TABS: Array<{ key: IntercomTabKey; label: string }> = [
   { key: "calls", label: "Call log" },
-  { key: "lanes", label: "Lanes & routing" },
-  { key: "policy", label: "Policy & limits" },
+  { key: "lanes", label: "Lanes" },
+  { key: "policy", label: "Rules" },
 ];
 
 function parseTabParam(raw: string | null): IntercomTabKey {
@@ -30,7 +30,7 @@ function parseTabParam(raw: string | null): IntercomTabKey {
 export default function Intercom() {
   const { mode, canEditIntercom, activeOrgId } = useAuth();
   const {
-    facilities,
+    selectedProperty,
     selectedFacilityId,
     selectedFacility,
     facilitiesLoading,
@@ -143,18 +143,26 @@ export default function Intercom() {
     );
   }
 
-  if (mode !== "django" || facilities.length === 0 || !selectedFacility) {
+  if (mode !== "django" || !selectedFacility) {
     return (
       <div className="mx-auto max-w-3xl">
         <PageHeader
           eyebrow="ParkGrid Voice"
-          title="Automated gate answering"
-          description="Connect a backend property to manage SIP lanes, answering policies, and call logs."
+          title={selectedProperty?.name ?? "Phone answering"}
         />
         <Card>
           <p className="text-sm text-slate-300">
-            No properties configured yet. Add a property or contact your administrator.
+            {selectedProperty
+              ? "This property comes from your files. Add it under Team & properties to have ParkGrid answer its calls."
+              : "Add a property to have ParkGrid answer its calls."}
           </p>
+          {canEditIntercom ? (
+            <Link to="/app/settings" className="mt-4 inline-flex min-h-[40px] items-center rounded-lg bg-electric-200 px-4 py-2 text-sm font-medium text-ink hover:bg-electric-100">
+              Team &amp; properties
+            </Link>
+          ) : (
+            <p className="mt-2 text-sm text-slate-400">Ask an owner or a manager to add it.</p>
+          )}
         </Card>
       </div>
     );
@@ -162,11 +170,11 @@ export default function Intercom() {
 
   const serviceStatusBadge = policyLoading && !policy ? null : policy?.is_enabled ? (
     <Badge tone="success" dot>
-      Service active
+      Answering calls
     </Badge>
   ) : (
     <Badge tone="warning" dot>
-      Service paused
+      Not answering calls
     </Badge>
   );
 
@@ -176,7 +184,6 @@ export default function Intercom() {
         <PageHeader
           eyebrow="ParkGrid Voice"
           title={selectedFacility.name}
-          description={`Timezone: ${selectedFacility.timezone}`}
           actions={
             <div className="flex flex-wrap items-center gap-2.5">
               {serviceStatusBadge}
@@ -216,7 +223,7 @@ export default function Intercom() {
             role="status"
             className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs text-slate-300"
           >
-            View-only access. Contact an Owner or Manager to edit lanes or intercom rules.
+            View-only access. Ask an owner or a manager to change lanes or rules.
           </div>
         )}
       </div>

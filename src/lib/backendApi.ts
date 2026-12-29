@@ -171,6 +171,8 @@ export interface UserMembership {
   organization_name: string;
   organization_slug: string;
   role: string;
+  /** ParkGrid paused this organization: nothing opens until it is resumed. */
+  paused?: boolean;
 }
 
 export interface UserMeResponse {
