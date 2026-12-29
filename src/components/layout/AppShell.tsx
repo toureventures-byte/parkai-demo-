@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, Outlet, useSearchParams } from "react-router-dom";
-import { Sidebar, MobileBottomNav } from "./Sidebar";
+import { Sidebar, MobileSidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { FacilityContext } from "./facilityContext";
+import { Button } from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
 import { fetchFacilities, fetchVoiceDemoInfo, type BackendFacility } from "../../lib/backendApi";
 
-/** Coque applicative responsive : sidebar desktop, topbar globale et barre mobile fixe. */
+/** Coque applicative responsive : sidebar desktop, topbar globale et menu lateral sur mobile. */
 export function AppShell() {
-  const { isAuthenticated, mode, activeOrgId } = useAuth();
+  const { isAuthenticated, mode, activeOrgId, canEditIntercom, organizations, email, logout } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [facilities, setFacilities] = useState<BackendFacility[]>([]);
   const [facilitiesLoading, setFacilitiesLoading] = useState(mode === "django");
   const [facilitiesError, setFacilitiesError] = useState<unknown>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const [reloadTick, setReloadTick] = useState(0);
   // Organization confirmed by the server as allowed to open the Voice AI demo.
   const [demoOrgId, setDemoOrgId] = useState<string | null>(null);
@@ -117,6 +120,19 @@ export function AppShell() {
     return <Navigate to="/login" replace />;
   }
 
+  if (organizations && organizations.length === 0) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-navy-900 px-4">
+        <div className="max-w-sm text-center">
+          <img src="/parkgrid-mark.png" alt="ParkGrid" className="mx-auto h-10 w-10 object-contain" />
+          <h1 className="mt-4 text-xl font-semibold text-white">You are not in an organization</h1>
+          <p className="mt-2 text-sm text-slate-400">Ask an owner to invite {email}, then open the link in the email.</p>
+          <Button variant="secondary" className="mt-6" onClick={() => void logout()}>Sign out</Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <FacilityContext.Provider
       value={{
@@ -130,14 +146,14 @@ export function AppShell() {
       }}
     >
       <div className="flex min-h-screen bg-navy-900 text-slate-100">
-        <Sidebar showVoiceDemo={showVoiceDemo} />
+        <Sidebar showVoiceDemo={showVoiceDemo} showSettings={canEditIntercom} />
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-          <Topbar />
-          <main className="flex-1 px-4 py-5 pb-24 md:px-6 md:py-6 lg:px-8 lg:py-8">
+          <Topbar menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+          <main className="flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:py-8">
             <Outlet />
           </main>
         </div>
-        <MobileBottomNav showVoiceDemo={showVoiceDemo} />
+        <MobileSidebar open={menuOpen} onClose={closeMenu} showVoiceDemo={showVoiceDemo} showSettings={canEditIntercom} />
       </div>
     </FacilityContext.Provider>
   );

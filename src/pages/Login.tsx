@@ -10,6 +10,7 @@ import {
   magicLinkVerify as apiMagicLinkVerify,
   forgotPassword as apiForgotPassword,
 } from "../lib/backendApi";
+import { lookupInvitation } from "../lib/organization";
 
 declare global {
   interface Window {
@@ -71,6 +72,8 @@ export default function Login() {
   const auth = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const inviteToken = params.get("invite") || undefined;
+  const [invitedTo, setInvitedTo] = useState("");
 
   const [authTab, setAuthTab] = useState<AuthTab>("magic");
   const [passwordMode, setPasswordMode] = useState<PasswordMode>(
@@ -129,6 +132,8 @@ export default function Login() {
     }
   });
 
+  const joined = useRef(false);
+
   // Feedback states
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -149,9 +154,21 @@ export default function Login() {
 
   useEffect(() => {
     if (auth.isAuthenticated) {
-      navigate("/app", { replace: true });
+      // Signing in with an invitation already joins; this is for someone who was signed in before.
+      navigate(inviteToken && !joined.current ? `/invite?token=${encodeURIComponent(inviteToken)}` : "/app", { replace: true });
     }
-  }, [auth.isAuthenticated, navigate]);
+  }, [auth.isAuthenticated, navigate, inviteToken]);
+
+  useEffect(() => {
+    if (!inviteToken) return;
+    lookupInvitation(inviteToken).then(
+      (info) => {
+        setEmail(info.email);
+        setInvitedTo(info.organization);
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  }, [inviteToken]);
 
   function handleSuccessfulLogin(provider: "google" | "magic" | "password" = "google") {
     try {
@@ -160,6 +177,7 @@ export default function Login() {
     } catch {
       // Ignore
     }
+    joined.current = true;
     auth.login();
     navigate("/app", { replace: true });
   }
@@ -172,7 +190,7 @@ export default function Login() {
       setNotice("");
       setLoading(true);
       try {
-        await apiGoogleAuth(response.credential);
+        await apiGoogleAuth(response.credential, inviteToken);
         handleSuccessfulLogin("google");
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
@@ -255,7 +273,7 @@ export default function Login() {
     setLoading(true);
     try {
       const targetEmail = email.trim() || "operator@getparkgrid.com";
-      await apiGoogleAuth(`mock-google-${targetEmail}`);
+      await apiGoogleAuth(`mock-google-${targetEmail}`, inviteToken);
       handleSuccessfulLogin("google");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -300,7 +318,7 @@ export default function Login() {
     setNotice("");
     setLoading(true);
     try {
-      await apiMagicLinkVerify(email.trim(), otpCode.trim());
+      await apiMagicLinkVerify(email.trim(), otpCode.trim(), inviteToken);
       handleSuccessfulLogin("magic");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -317,7 +335,7 @@ export default function Login() {
     setLoading(true);
     try {
       if (passwordMode === "signin") {
-        await apiLogin(email.trim(), password);
+        await apiLogin(email.trim(), password, inviteToken);
         handleSuccessfulLogin("password");
       } else if (passwordMode === "signup") {
         if (password.length < 8) {
@@ -366,6 +384,12 @@ export default function Login() {
               : "ParkGrid Voice, Monthly, Intelligence & Audit for commercial parking operators."}
           </p>
 
+          {inviteToken && (
+            <p className="mt-5 break-words rounded-lg border border-electric-500/20 bg-electric-500/5 px-4 py-3 text-sm text-slate-200">
+              {invitedTo ? `Sign in as ${email} to join ${invitedTo}.` : "You are using an invitation."}{" "}
+              <Link to="/login" reloadDocument className="font-medium text-electric-400 hover:text-electric-300">Sign in without it</Link>
+            </p>
+          )}
           {notice && (
             <div className="mt-5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-200">
               {notice}
@@ -665,6 +689,10 @@ export default function Login() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (inviteToken) {
+                          navigate(`/invite?token=${encodeURIComponent(inviteToken)}`);
+                          return;
+                        }
                         setPasswordMode("signup");
                         setError("");
                       }}

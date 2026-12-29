@@ -15,6 +15,8 @@ const AIAssistant = lazy(() => import("./pages/AIAssistant"));
 const MonthlyParkers = lazy(() => import("./pages/MonthlyParkers"));
 const UploadData = lazy(() => import("./pages/UploadData"));
 const VoiceDemo = lazy(() => import("./pages/VoiceDemo"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Invite = lazy(() => import("./pages/Invite"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 
@@ -60,6 +62,8 @@ function App() {
                   <Route path="/terms" element={<Terms />} />
                   <Route path="/set-new-password" element={<SetNewPassword />} />
 
+                  <Route path="/invite" element={<Invite />} />
+
                   <Route path="/app" element={<AppShell />}>
                     <Route index element={<HomeRedirect />} />
                     <Route path="intercom" element={<Intercom />} />
@@ -67,6 +71,7 @@ function App() {
                     <Route path="data" element={<UploadData />} />
                     <Route path="insights" element={<Insights />} />
                     <Route path="monthly" element={<MonthlyParkers />} />
+                    <Route path="settings" element={<Settings />} />
                     <Route path="assistant" element={<AIAssistant />} />
                   </Route>
                   <Route path="*" element={<Navigate to="/" replace />} />

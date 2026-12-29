@@ -6,11 +6,14 @@ import {
   BarChart3,
   PhoneCall,
   Headset,
+  Users,
   ChevronsLeft,
   ChevronsRight,
+  X,
 } from "lucide-react";
 import clsx from "clsx";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useDialogAccessibility } from "../intercom/useDialogAccessibility";
 
 const VOICE_DEMO_PATH = "/app/voice-demo";
 
@@ -18,20 +21,25 @@ const navSections = [
   {
     label: "Operations",
     items: [
-      { to: "/app/intercom", mobileLabel: "Voice", label: "ParkGrid Voice", icon: PhoneCall },
-      { to: VOICE_DEMO_PATH, mobileLabel: "Demo", label: "Voice demo", icon: Headset },
-      { to: "/app/monthly", mobileLabel: "Monthly", label: "ParkGrid Monthly", icon: Building2 },
+      { to: "/app/intercom", label: "ParkGrid Voice", icon: PhoneCall },
+      { to: VOICE_DEMO_PATH, label: "Voice demo", icon: Headset },
+      { to: "/app/monthly", label: "ParkGrid Monthly", icon: Building2 },
     ],
   },
   {
     label: "Intelligence & Audit",
     items: [
-      { to: "/app/insights", mobileLabel: "Audit", label: "ParkGrid Audit", icon: BarChart3 },
-      { to: "/app/data", mobileLabel: "Upload", label: "Upload data", icon: UploadCloud },
-      { to: "/app/assistant", mobileLabel: "Intel", label: "ParkGrid Intelligence", icon: MessageSquare },
+      { to: "/app/insights", label: "ParkGrid Audit", icon: BarChart3 },
+      { to: "/app/data", label: "Upload data", icon: UploadCloud },
+      { to: "/app/assistant", label: "ParkGrid Intelligence", icon: MessageSquare },
     ],
   },
 ];
+
+const organizationSection = {
+  label: "Organization",
+  items: [{ to: "/app/settings", label: "Team & properties", icon: Users }],
+};
 
 /** Menu entries; "Voice demo" only appears for organizations allowed to open it. */
 function visibleSections(showVoiceDemo: boolean) {
@@ -42,14 +50,74 @@ function visibleSections(showVoiceDemo: boolean) {
   }));
 }
 
-/** Barre laterale desktop/tablette en 2 groupes, sans icone prefixee en mode etendu. */
-export function Sidebar({ showVoiceDemo }: { showVoiceDemo: boolean }) {
-  const [collapsed, setCollapsed] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth < 1024 : false,
-  );
+interface NavProps {
+  showVoiceDemo: boolean;
+  showSettings: boolean;
+}
+
+/** Menu links, shared by the desktop sidebar and the mobile drawer. */
+function NavLinks({ showVoiceDemo, showSettings, collapsed = false, onNavigate }: NavProps & { collapsed?: boolean; onNavigate?: () => void }) {
   const { search } = useLocation();
   const facilityParam = new URLSearchParams(search).get("facility");
   const suffix = facilityParam ? `?facility=${encodeURIComponent(facilityParam)}` : "";
+  const sections = [...visibleSections(showVoiceDemo), ...(showSettings ? [organizationSection] : [])];
+
+  return (
+    <>
+      {sections.map((section) => (
+        <div key={section.label} className="mb-5">
+          {!collapsed && (
+            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              {section.label}
+            </p>
+          )}
+          <div className="space-y-0.5">
+            {section.items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={`${item.to}${suffix}`}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  clsx(
+                    "relative flex min-h-[44px] items-center rounded-lg text-sm font-medium md:min-h-[40px] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400",
+                    collapsed ? "justify-center px-2 py-2" : "px-3 py-2",
+                    isActive
+                      ? "bg-white/[0.06] text-white"
+                      : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100",
+                  )
+                }
+                title={collapsed ? item.label : undefined}
+                aria-label={item.label}
+              >
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-1.5 left-0 w-0.5 rounded-sm bg-electric-400"
+                      />
+                    )}
+                    {collapsed ? (
+                      <item.icon className="h-4 w-4 shrink-0" strokeWidth={2} />
+                    ) : (
+                      <span className="truncate">{item.label}</span>
+                    )}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Barre laterale desktop/tablette en 2 groupes, sans icone prefixee en mode etendu. */
+export function Sidebar({ showVoiceDemo, showSettings }: NavProps) {
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 1024 : false,
+  );
 
   return (
     <aside
@@ -74,50 +142,7 @@ export function Sidebar({ showVoiceDemo }: { showVoiceDemo: boolean }) {
       </div>
 
       <nav className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
-        {visibleSections(showVoiceDemo).map((section) => (
-          <div key={section.label} className="mb-5">
-            {!collapsed && (
-              <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                {section.label}
-              </p>
-            )}
-            <div className="space-y-0.5">
-              {section.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={`${item.to}${suffix}`}
-                  className={({ isActive }) =>
-                    clsx(
-                      "relative flex min-h-[40px] items-center rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400",
-                      collapsed ? "justify-center px-2 py-2" : "px-3 py-2",
-                      isActive
-                        ? "bg-white/[0.06] text-white"
-                        : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100",
-                    )
-                  }
-                  title={collapsed ? item.label : undefined}
-                  aria-label={item.label}
-                >
-                  {({ isActive }) => (
-                    <>
-                      {isActive && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-y-1.5 left-0 w-0.5 rounded-sm bg-electric-400"
-                        />
-                      )}
-                      {collapsed ? (
-                        <item.icon className="h-4 w-4 shrink-0" strokeWidth={2} />
-                      ) : (
-                        <span className="truncate">{item.label}</span>
-                      )}
-                    </>
-                  )}
-                </NavLink>
-              ))}
-            </div>
-          </div>
-        ))}
+        <NavLinks showVoiceDemo={showVoiceDemo} showSettings={showSettings} collapsed={collapsed} />
       </nav>
 
       <div className="border-t border-white/[0.06] p-3">
@@ -135,45 +160,54 @@ export function Sidebar({ showVoiceDemo }: { showVoiceDemo: boolean }) {
   );
 }
 
-/** Barre de navigation basse fixe sur mobile (< 768px) a 5 ou 6 entrees textuelles compactes (TR-025). */
-export function MobileBottomNav({ showVoiceDemo }: { showVoiceDemo: boolean }) {
-  const mobileItems = visibleSections(showVoiceDemo).flatMap((section) => section.items);
-  const { search } = useLocation();
-  const facilityParam = new URLSearchParams(search).get("facility");
-  const suffix = facilityParam ? `?facility=${encodeURIComponent(facilityParam)}` : "";
+/** Menu that slides in from the left on phones (< 768px). */
+export function MobileSidebar({ open, onClose, showVoiceDemo, showSettings }: NavProps & { open: boolean; onClose: () => void }) {
+  const panelRef = useRef<HTMLElement>(null);
+  useDialogAccessibility(open, panelRef, onClose);
+
+  // Turning the phone or widening the window brings the desktop sidebar back.
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 768px)");
+    desktop.addEventListener("change", onClose);
+    return () => desktop.removeEventListener("change", onClose);
+  }, [open, onClose]);
 
   return (
-    <nav
-      aria-label="Mobile navigation"
-      className={clsx(
-        "fixed inset-x-0 bottom-0 z-30 grid h-16 border-t border-white/10 bg-navy-950 md:hidden",
-        mobileItems.length === 6 ? "grid-cols-6" : "grid-cols-5",
-      )}
-    >
-      {mobileItems.map((item) => (
-        <NavLink
-          key={item.to}
-          to={`${item.to}${suffix}`}
-          className={({ isActive }) =>
-            clsx(
-              "relative flex min-h-[44px] items-center justify-center px-0.5 text-center text-[10px] font-medium transition-colors min-[390px]:text-[11px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-electric-400",
-              isActive ? "text-white" : "text-slate-400 hover:text-slate-200",
-            )
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-2 top-0 h-0.5 rounded-sm bg-electric-400"
-                />
-              )}
-              <span className="truncate">{item.mobileLabel}</span>
-            </>
-          )}
-        </NavLink>
-      ))}
-    </nav>
+    <div className={clsx("fixed inset-0 z-40 md:hidden", open ? "visible" : "invisible transition-[visibility] duration-200 motion-reduce:transition-none")}>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={clsx("absolute inset-0 bg-black/60 transition-opacity duration-200 motion-reduce:transition-none", open ? "opacity-100" : "opacity-0")}
+      />
+      <aside
+        id="mobile-menu"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        tabIndex={-1}
+        className={clsx(
+          "absolute inset-y-0 left-0 flex w-[280px] max-w-[85vw] flex-col border-r border-white/10 bg-navy-950 pb-[env(safe-area-inset-bottom)] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+          open ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex h-16 shrink-0 items-center gap-2.5 pl-4 pr-2">
+          <img src="/parkgrid-mark.png" alt="" className="h-8 w-8 shrink-0 object-contain" />
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white">ParkGrid</p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-electric-400"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto overscroll-contain px-3 py-2">
+          <NavLinks showVoiceDemo={showVoiceDemo} showSettings={showSettings} onNavigate={onClose} />
+        </nav>
+      </aside>
+    </div>
   );
 }

@@ -12,27 +12,10 @@ import { redactCards } from "../lib/cardGuard";
 import type { Dataset, DatasetKind } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 import { LoadingData } from "../components/ui/LoadingData";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { toText } from "../lib/values";
 
 const KINDS = Object.keys(KIND_LABELS) as DatasetKind[];
-
-function ConfirmDelete({ title, detail, onCancel, onConfirm }: { title: string; detail: string; onCancel: () => void; onConfirm: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-xl border border-white/10 bg-navy-800 p-6 shadow-2xl">
-        <h2 className="break-words text-lg font-semibold text-white">{title}</h2>
-        <p className="mt-2 text-sm text-slate-400">{detail}</p>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>Keep</Button>
-          <Button variant="danger" disabled={busy} onClick={async () => { setBusy(true); await onConfirm(); }}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Remove
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function MappingTable({ ds }: { ds: Dataset }) {
   const { setMapping } = useData();
@@ -127,7 +110,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
           <Trash2 className="h-4 w-4" />
         </button>}
         {confirming && (
-          <ConfirmDelete
+          <ConfirmDialog
             title={`Remove ${ds.source}?`}
             detail="It disappears from the audit for everyone in your organization. Monthly parkers already imported stay."
             onCancel={() => setConfirming(false)}
@@ -212,7 +195,7 @@ export default function UploadData() {
       />
 
       {confirming && (
-        <ConfirmDelete
+        <ConfirmDialog
           title="Remove every uploaded file?"
           detail="The audit becomes empty for everyone in your organization. Monthly parkers stay. This can't be undone."
           onCancel={() => setConfirming(false)}

@@ -17,7 +17,7 @@ Frontend web application for **ParkGrid**, built with React 19, TypeScript, Vite
 
 - **Desktop (`>= 1024px`)**: Collapsible left sidebar organized into two operational sections (`Operations`: `Voice AI`, `Monthly parkers`; `Audit & Data`: `Insights & audit`, `Upload data`, `Ask ParkGrid`) paired with a global facility selector and role menu in the top bar.
 - **Tablet (`768px`)**: Compact sidebar navigation, 2x2 KPI grids, and adaptive table/filter wrapping.
-- **Mobile (`320px` - `767px`)**: Fixed bottom navigation bar (`Voice`, `Monthly`, `Insights`, `Upload`, `Ask`) with `>= 44px` touch targets, stacked card layouts replacing wide tables, and full-screen drawers/modals.
+- **Mobile (`320px` - `767px`)**: Slide-in menu opened from the top bar, with `>= 44px` touch targets, stacked card layouts replacing wide tables, and full-screen drawers/modals.
 
 ## Role-Based Access Control (RBAC)
 

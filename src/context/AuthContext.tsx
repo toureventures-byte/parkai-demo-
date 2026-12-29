@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   ApiError,
   getMe,
@@ -9,8 +9,11 @@ import {
   setStoredOrgId,
   clearAuthSession,
   logoutBackend,
+  ACTIVE_ORG_KEY,
   type AuthUser,
+  type UserMembership,
 } from "../lib/backendApi";
+import { rememberOrganization } from "../lib/organization";
 import { formatRoleLabel, type OrgRole } from "../lib/intercomTypes";
 
 interface AuthState {
@@ -21,6 +24,14 @@ interface AuthState {
   userName: string;
   userRole: string;
   activeOrgId: string | null;
+  organizationName: string;
+  /** Every organization of this account; null until the server has answered. */
+  organizations: UserMembership[] | null;
+  switchOrganization: (id: string) => Promise<void>;
+  /** Reads name, role and organizations again; with `latest`, opens the organization just joined. */
+  reloadProfile: (latest?: boolean) => Promise<void>;
+  roleKnown: boolean;
+  isOwner: boolean;
   canEditIntercom: boolean;
   /** Import files and change monthly parkers: every role but Viewer. */
   canEditData: boolean;
@@ -46,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [backendToken, setBackendToken] = useState<string | null>(() => getStoredAccessToken());
   const [activeOrgId, setActiveOrgId] = useState<string | null>(() => getStoredOrgId());
   const [rawRole, setRawRole] = useState<OrgRole | null>(null);
+  const [organizations, setOrganizations] = useState<UserMembership[] | null>(null);
   const syncBackendSession = () => {
     const token = getStoredAccessToken();
     const user = getStoredUser();
@@ -75,55 +87,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
   }, []);
 
+  const reloadProfile = useCallback(async (latest = false) => {
+    // Without a stored organization, the server answers with the one used last.
+    if (latest) localStorage.removeItem(ACTIVE_ORG_KEY);
+    const me = await getMe();
+    setBackendUser({ id: me.id, email: me.email, full_name: me.full_name });
+    setOrganizations(me.memberships);
+    const org = me.active_organization ?? null;
+    if (org) setStoredOrgId(org.id);
+    else localStorage.removeItem(ACTIVE_ORG_KEY);
+    setActiveOrgId(org?.id ?? null);
+    setRawRole(normalizeOrgRole(org?.role));
+  }, []);
+
   // Hydrate le role metier reel et l'organisation active depuis /auth/me des qu'un jeton Django est present.
   useEffect(() => {
     if (!backendToken) {
       setRawRole(null);
+      setOrganizations(null);
       return;
     }
+    reloadProfile().catch((err) => {
+      if (err instanceof ApiError && err.status === 401) {
+        clearAuthSession();
+        setBackendToken(null);
+        setBackendUser(null);
+        setActiveOrgId(null);
+        setRawRole(null);
+      }
+    });
+  }, [backendToken, reloadProfile]);
 
-    let cancelled = false;
-    void getMe()
-      .then((me) => {
-        if (cancelled) return;
-        setBackendUser({
-          id: me.id,
-          email: me.email,
-          full_name: me.full_name,
-        });
-        const storedOrg = getStoredOrgId();
-        const orgId =
-          me.active_organization?.id ??
-          storedOrg ??
-          me.memberships[0]?.organization_id ??
-          null;
-        if (orgId) {
-          setStoredOrgId(orgId);
-          setActiveOrgId(orgId);
-        }
-        const matchedMembership = orgId
-          ? me.memberships.find((m) => m.organization_id === orgId)
-          : undefined;
-        const resolvedRole = normalizeOrgRole(
-          me.active_organization?.role ?? matchedMembership?.role ?? me.memberships[0]?.role,
-        );
-        setRawRole(resolvedRole);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 401) {
-          clearAuthSession();
-          setBackendToken(null);
-          setBackendUser(null);
-          setActiveOrgId(null);
-          setRawRole(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
+  // The organization is shared by all tabs of this browser. If another tab changes it, this one
+  // must follow: it would otherwise save its data in the wrong organization.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === ACTIVE_ORG_KEY && e.newValue && e.newValue !== activeOrgId) window.location.reload();
     };
-  }, [backendToken]);
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [activeOrgId]);
 
   const isAuthenticated = Boolean(backendToken);
 
@@ -135,6 +138,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     userName: backendUser?.full_name || backendUser?.email?.split("@")[0] || "Operator",
     userRole: formatRoleLabel(rawRole),
     activeOrgId: isAuthenticated ? activeOrgId : null,
+    organizationName: organizations?.find((m) => m.organization_id === activeOrgId)?.organization_name ?? "",
+    organizations: isAuthenticated ? organizations : null,
+    switchOrganization: async (id) => {
+      const membership = organizations?.find((m) => m.organization_id === id);
+      if (!membership || id === activeOrgId) return;
+      await rememberOrganization(id);
+      setStoredOrgId(id);
+      setActiveOrgId(id);
+      setRawRole(normalizeOrgRole(membership.role));
+    },
+    reloadProfile,
+    roleKnown: rawRole !== null,
+    isOwner: isAuthenticated && rawRole === "OWNER",
     canEditIntercom: isAuthenticated && (rawRole === "OWNER" || rawRole === "MANAGER"),
     canEditData: isAuthenticated && (rawRole === "OWNER" || rawRole === "MANAGER" || rawRole === "AUDITOR"),
     logout: async () => {

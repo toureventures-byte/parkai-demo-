@@ -135,7 +135,7 @@ const API_BASE =
 
 const ACCESS_TOKEN_KEY = "parkgrid_access_token";
 const REFRESH_TOKEN_KEY = "parkgrid_refresh_token";
-const ACTIVE_ORG_KEY = "parkgrid_active_org_id";
+export const ACTIVE_ORG_KEY = "parkgrid_active_org_id";
 const USER_KEY = "parkgrid_auth_user";
 
 export interface AuthUser {
@@ -333,11 +333,11 @@ export async function authFetch(
   });
 }
 
-export async function login(email: string, password: string): Promise<AuthTokenResponse> {
+export async function login(email: string, password: string, inviteToken?: string): Promise<AuthTokenResponse> {
   const res = await fetch(`${API_BASE}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: email.trim(), password }),
+    body: JSON.stringify({ email: email.trim(), password, invite_token: inviteToken }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -373,11 +373,11 @@ export async function register(input: {
   return data;
 }
 
-export async function googleAuth(credential: string): Promise<AuthTokenResponse> {
+export async function googleAuth(credential: string, inviteToken?: string): Promise<AuthTokenResponse> {
   const res = await fetch(`${API_BASE}/auth/google`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify({ credential, invite_token: inviteToken }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -401,11 +401,11 @@ export async function magicLinkSend(email: string): Promise<AuthMessageResponse>
   return await res.json();
 }
 
-export async function magicLinkVerify(email: string, code: string): Promise<AuthTokenResponse> {
+export async function magicLinkVerify(email: string, code: string, inviteToken?: string): Promise<AuthTokenResponse> {
   const res = await fetch(`${API_BASE}/auth/magic-link/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: email.trim(), code: code.trim() }),
+    body: JSON.stringify({ email: email.trim(), code: code.trim(), invite_token: inviteToken }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

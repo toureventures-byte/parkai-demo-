@@ -554,7 +554,7 @@ export function PolicyTab({
       </Card>
 
       {isDirty && canEditIntercom && (
-        <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-electric-400/25 bg-navy-800/95 px-4 py-3 shadow-card backdrop-blur-md md:bottom-4">
+        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-electric-400/25 bg-navy-800/95 px-4 py-3 shadow-card backdrop-blur-md">
           <p className="text-xs font-medium text-slate-200">You have unsaved policy changes</p>
           <div className="flex items-center gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={handleDiscard} disabled={saving}>
