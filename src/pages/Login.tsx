@@ -91,6 +91,7 @@ export default function Login() {
 
   // Google GSI state
   const [googleButtonRendered, setGoogleButtonRendered] = useState(false);
+  const [googleLoadFailed, setGoogleLoadFailed] = useState(false);
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const gsiInitialized = useRef(false);
   const [googleButtonWidth, setGoogleButtonWidth] = useState<number>(getResponsiveButtonWidth);
@@ -223,6 +224,10 @@ export default function Login() {
             logo_alignment: "left",
           });
           setGoogleButtonRendered(true);
+          setGoogleLoadFailed(false);
+          setError((prev) =>
+            prev.startsWith("Google Sign-In ") ? "" : prev,
+          );
         }
       } catch (err) {
         console.warn("Google Identity Services initialization warning:", err);
@@ -242,6 +247,7 @@ export default function Login() {
         initGoogleGSI();
       };
       script.onerror = () => {
+        setGoogleLoadFailed(true);
         console.warn("Failed to load Google Identity Services SDK");
       };
       document.body.appendChild(script);
@@ -263,6 +269,11 @@ export default function Login() {
     if (import.meta.env.DEV) {
       // Direct local dev sign in when origin is not yet allowed in Google Cloud Console
       await triggerLocalDevMock();
+      return;
+    }
+
+    if (!googleLoadFailed) {
+      setError("Google Sign-In is still loading. Please wait a moment and tap again.");
       return;
     }
 
