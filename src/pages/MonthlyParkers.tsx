@@ -177,7 +177,16 @@ export default function MonthlyParkers() {
     <div className="flex shrink-0 items-center justify-end gap-1">
       {p.balance > 0 && row && report && (
         <button
-          onClick={async () => { setPaying(row.id); try { await markPaid(row.id, report.asOf); } finally { setPaying(null); } }}
+          onClick={async () => {
+            setPaying(row.id);
+            try {
+              await markPaid(row.id, report.asOf);
+            } catch {
+              /* L'erreur est affichee dans le bandeau monthlyError. */
+            } finally {
+              setPaying(null);
+            }
+          }}
           disabled={paying === row.id}
           className="whitespace-nowrap rounded px-2 py-1 text-xs text-electric-300 ring-1 ring-inset ring-electric-500/30 hover:bg-electric-500/10 disabled:opacity-50 [@media(pointer:coarse)]:min-h-[40px]"
         >
@@ -363,7 +372,15 @@ export default function MonthlyParkers() {
         <ConfirmRemove
           name={removing.name}
           onCancel={() => setRemoving(null)}
-          onConfirm={async () => { await removeParker(removing.row.id); setRemoving(null); }}
+          onConfirm={async () => {
+            try {
+              await removeParker(removing.row.id);
+            } catch {
+              /* L'erreur est affichee dans le bandeau monthlyError. */
+            } finally {
+              setRemoving(null);
+            }
+          }}
         />
       )}
     </div>

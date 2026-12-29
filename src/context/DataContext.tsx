@@ -262,6 +262,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return out;
   }, [reports, summaries]);
 
+  /** Execute une mutation Monthly Parkers et preserve l'erreur en cas d'echec. */
+  const runMonthlyMutation = async (action: () => Promise<unknown>, reportBanner: boolean) => {
+    setMonthlyStatus("saving");
+    try {
+      await action();
+      await reloadMonthly();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (reportBanner) {
+        setMonthlyStatus("error");
+        setMonthlyError(msg);
+      } else {
+        setMonthlyStatus("idle");
+      }
+      throw e;
+    }
+  };
+
   const value: DataState = {
     datasets, reports, reading, errors, notices, aiStatus, summaries: summariesByProperty, sites, setSite,
     addFiles: (files) => ingest(files),
@@ -279,18 +297,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ensureSummary,
     noteAi,
     monthly, monthlyStatus, monthlyError,
-    addParker: async (p) => {
-      setMonthlyStatus("saving");
-      try { await monthlyStore.addParker(p); } finally { await reloadMonthly(); }
-    },
-    removeParker: async (id) => {
-      setMonthlyStatus("saving");
-      try { await monthlyStore.removeParker(id); } finally { await reloadMonthly(); }
-    },
-    markPaid: async (parkerId, paidDate) => {
-      setMonthlyStatus("saving");
-      try { await monthlyStore.markPaid(parkerId, paidDate); } finally { await reloadMonthly(); }
-    },
+    addParker: (p) => runMonthlyMutation(() => monthlyStore.addParker(p), false),
+    removeParker: (id) => runMonthlyMutation(() => monthlyStore.removeParker(id), true),
+    markPaid: (parkerId, paidDate) => runMonthlyMutation(() => monthlyStore.markPaid(parkerId, paidDate), true),
     reimport: async (datasetId) => {
       const ds = datasets.find((d) => d.id === datasetId);
       if (!ds) return;
