@@ -1,9 +1,11 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DataProvider } from "./context/DataContext";
 import { AppShell } from "./components/layout/AppShell";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
+import { ModuleDisabled } from "./components/ui/ModuleDisabled";
+import { isModuleEnabled, type ModuleKey } from "./lib/organization";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import SetNewPassword from "./pages/SetNewPassword";
@@ -28,6 +30,26 @@ function PageFallback() {
   );
 }
 
+/** Garde de route bloquant l'acces direct par URL lorsqu'un module est desactive. */
+function RequireModule({
+  module,
+  label,
+  children,
+}: {
+  module: ModuleKey;
+  label: string;
+  children: ReactNode;
+}) {
+  const { activeOrganization, profileLoading } = useAuth();
+  if (profileLoading) {
+    return <PageFallback />;
+  }
+  if (!isModuleEnabled(activeOrganization, module)) {
+    return <ModuleDisabled moduleName={label} />;
+  }
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -46,13 +68,48 @@ function App() {
 
                   <Route path="/app" element={<AppShell />}>
                     <Route index element={<Overview />} />
-                    <Route path="intercom" element={<Intercom />} />
+                    <Route
+                      path="intercom"
+                      element={
+                        <RequireModule module="voice_intercom" label="ParkGrid Voice">
+                          <Intercom />
+                        </RequireModule>
+                      }
+                    />
                     <Route path="voice-demo" element={<VoiceDemo />} />
-                    <Route path="data" element={<UploadData />} />
-                    <Route path="insights" element={<Insights />} />
-                    <Route path="monthly" element={<MonthlyParkers />} />
+                    <Route
+                      path="data"
+                      element={
+                        <RequireModule module="audit_insights" label="Upload data">
+                          <UploadData />
+                        </RequireModule>
+                      }
+                    />
+                    <Route
+                      path="insights"
+                      element={
+                        <RequireModule module="audit_insights" label="ParkGrid Audit">
+                          <Insights />
+                        </RequireModule>
+                      }
+                    />
+                    <Route
+                      path="monthly"
+                      element={
+                        <RequireModule module="monthly_parkers" label="ParkGrid Monthly">
+                          <MonthlyParkers />
+                        </RequireModule>
+                      }
+                    />
                     <Route path="settings" element={<Settings />} />
-                    <Route path="assistant" element={<AIAssistant />} />
+                    <Route
+                      path="assistant"
+                      element={
+                        <RequireModule module="ai_assistant" label="ParkGrid Intelligence">
+                          <AIAssistant />
+                        </RequireModule>
+                      }
+                    />
                   </Route>
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>

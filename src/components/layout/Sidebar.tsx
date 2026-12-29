@@ -15,10 +15,25 @@ import {
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { useDialogAccessibility } from "../intercom/useDialogAccessibility";
+import type { AuthOrganization, ModuleKey } from "../../lib/backendApi";
+import { isModuleEnabled } from "../../lib/organization";
 
 const VOICE_DEMO_PATH = "/app/voice-demo";
 
-const navSections = [
+interface NavItem {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  /** Cle du module requis pour afficher l'entree de menu (absente pour les pages coeur). */
+  module?: ModuleKey;
+}
+
+interface NavSection {
+  label: string;
+  items: NavItem[];
+}
+
+const navSections: NavSection[] = [
   {
     label: "",
     items: [{ to: "/app", label: "Overview", icon: LayoutDashboard }],
@@ -26,46 +41,61 @@ const navSections = [
   {
     label: "Operations",
     items: [
-      { to: "/app/intercom", label: "ParkGrid Voice", icon: PhoneCall },
+      { to: "/app/intercom", label: "ParkGrid Voice", icon: PhoneCall, module: "voice_intercom" },
       { to: VOICE_DEMO_PATH, label: "Voice demo", icon: Headset },
-      { to: "/app/monthly", label: "ParkGrid Monthly", icon: Building2 },
+      { to: "/app/monthly", label: "ParkGrid Monthly", icon: Building2, module: "monthly_parkers" },
     ],
   },
   {
     label: "Intelligence & Audit",
     items: [
-      { to: "/app/insights", label: "ParkGrid Audit", icon: BarChart3 },
-      { to: "/app/data", label: "Upload data", icon: UploadCloud },
-      { to: "/app/assistant", label: "ParkGrid Intelligence", icon: MessageSquare },
+      { to: "/app/insights", label: "ParkGrid Audit", icon: BarChart3, module: "audit_insights" },
+      { to: "/app/data", label: "Upload data", icon: UploadCloud, module: "audit_insights" },
+      { to: "/app/assistant", label: "ParkGrid Intelligence", icon: MessageSquare, module: "ai_assistant" },
     ],
   },
 ];
 
-const organizationSection = {
+const organizationSection: NavSection = {
   label: "Organization",
   items: [{ to: "/app/settings", label: "Team & properties", icon: Users }],
 };
 
-/** Menu entries; "Voice demo" only appears for organizations allowed to open it. */
-function visibleSections(showVoiceDemo: boolean) {
-  if (showVoiceDemo) return navSections;
-  return navSections.map((section) => ({
-    ...section,
-    items: section.items.filter((item) => item.to !== VOICE_DEMO_PATH),
-  }));
+/** Filtre les sections du menu selon les droits Voice demo et les modules actives de l'organisation. */
+function visibleSections(showVoiceDemo: boolean, activeOrganization: AuthOrganization | null) {
+  return navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => {
+        if (item.to === VOICE_DEMO_PATH && !showVoiceDemo) return false;
+        if (item.module && !isModuleEnabled(activeOrganization, item.module)) return false;
+        return true;
+      }),
+    }))
+    .filter((section) => section.items.length > 0);
 }
 
 interface NavProps {
   showVoiceDemo: boolean;
   showSettings: boolean;
+  activeOrganization: AuthOrganization | null;
 }
 
-/** Menu links, shared by the desktop sidebar and the mobile drawer. */
-function NavLinks({ showVoiceDemo, showSettings, collapsed = false, onNavigate }: NavProps & { collapsed?: boolean; onNavigate?: () => void }) {
+/** Liens de navigation partages entre la barre laterale desktop et le tiroir mobile. */
+function NavLinks({
+  showVoiceDemo,
+  showSettings,
+  activeOrganization,
+  collapsed = false,
+  onNavigate,
+}: NavProps & { collapsed?: boolean; onNavigate?: () => void }) {
   const { search } = useLocation();
   const facilityParam = new URLSearchParams(search).get("facility");
   const suffix = facilityParam ? `?facility=${encodeURIComponent(facilityParam)}` : "";
-  const sections = [...visibleSections(showVoiceDemo), ...(showSettings ? [organizationSection] : [])];
+  const sections = [
+    ...visibleSections(showVoiceDemo, activeOrganization),
+    ...(showSettings ? [organizationSection] : []),
+  ];
 
   return (
     <>
@@ -120,7 +150,7 @@ function NavLinks({ showVoiceDemo, showSettings, collapsed = false, onNavigate }
 }
 
 /** Barre laterale desktop/tablette en 2 groupes, sans icone prefixee en mode etendu. */
-export function Sidebar({ showVoiceDemo, showSettings }: NavProps) {
+export function Sidebar({ showVoiceDemo, showSettings, activeOrganization }: NavProps) {
   const [collapsed, setCollapsed] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 1024 : false,
   );
@@ -148,7 +178,12 @@ export function Sidebar({ showVoiceDemo, showSettings }: NavProps) {
       </div>
 
       <nav className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
-        <NavLinks showVoiceDemo={showVoiceDemo} showSettings={showSettings} collapsed={collapsed} />
+        <NavLinks
+          showVoiceDemo={showVoiceDemo}
+          showSettings={showSettings}
+          activeOrganization={activeOrganization}
+          collapsed={collapsed}
+        />
       </nav>
 
       <div className="border-t border-white/[0.06] p-3">
@@ -166,8 +201,14 @@ export function Sidebar({ showVoiceDemo, showSettings }: NavProps) {
   );
 }
 
-/** Menu that slides in from the left on phones (< 768px). */
-export function MobileSidebar({ open, onClose, showVoiceDemo, showSettings }: NavProps & { open: boolean; onClose: () => void }) {
+/** Tiroir de navigation lateral pour ecrans mobiles (< 768px). */
+export function MobileSidebar({
+  open,
+  onClose,
+  showVoiceDemo,
+  showSettings,
+  activeOrganization,
+}: NavProps & { open: boolean; onClose: () => void }) {
   const panelRef = useRef<HTMLElement>(null);
   useDialogAccessibility(open, panelRef, onClose);
 
@@ -211,7 +252,12 @@ export function MobileSidebar({ open, onClose, showVoiceDemo, showSettings }: Na
           </button>
         </div>
         <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto overscroll-contain px-3 py-2">
-          <NavLinks showVoiceDemo={showVoiceDemo} showSettings={showSettings} onNavigate={onClose} />
+          <NavLinks
+            showVoiceDemo={showVoiceDemo}
+            showSettings={showSettings}
+            activeOrganization={activeOrganization}
+            onNavigate={onClose}
+          />
         </nav>
       </aside>
     </div>

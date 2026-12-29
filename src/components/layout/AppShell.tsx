@@ -11,7 +11,18 @@ import { fetchFacilities, fetchVoiceDemoInfo, type BackendFacility } from "../..
 
 /** Coque applicative responsive : sidebar desktop, topbar globale et menu lateral sur mobile. */
 export function AppShell() {
-  const { isAuthenticated, mode, activeOrgId, canEditIntercom, organizations, organizationName, switchOrganization, email, logout } = useAuth();
+  const {
+    isAuthenticated,
+    mode,
+    activeOrgId,
+    activeOrganization,
+    canEditIntercom,
+    organizations,
+    organizationName,
+    switchOrganization,
+    email,
+    logout,
+  } = useAuth();
   const { reports, filesStatus, monthlyStatus } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
   const [facilities, setFacilities] = useState<BackendFacility[]>([]);
@@ -174,14 +185,24 @@ export function AppShell() {
       }}
     >
       <div className="flex min-h-screen bg-navy-900 text-slate-100">
-        <Sidebar showVoiceDemo={showVoiceDemo} showSettings={canEditIntercom} />
+        <Sidebar
+          showVoiceDemo={showVoiceDemo}
+          showSettings={canEditIntercom}
+          activeOrganization={activeOrganization}
+        />
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
           <Topbar menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
           <main className="flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:py-8">
             <Outlet />
           </main>
         </div>
-        <MobileSidebar open={menuOpen} onClose={closeMenu} showVoiceDemo={showVoiceDemo} showSettings={canEditIntercom} />
+        <MobileSidebar
+          open={menuOpen}
+          onClose={closeMenu}
+          showVoiceDemo={showVoiceDemo}
+          showSettings={canEditIntercom}
+          activeOrganization={activeOrganization}
+        />
       </div>
     </FacilityContext.Provider>
   );
