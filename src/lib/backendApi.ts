@@ -348,7 +348,7 @@ async function refreshSessionOnce(): Promise<void> {
   return refreshInFlight;
 }
 
-async function authFetch(
+export async function authFetch(
   path: string,
   init: Omit<RequestInit, "headers"> = {},
   orgId?: string,
@@ -865,4 +865,191 @@ export async function scoreVoiceDemoCall(
     throw await parseApiError(res, "Unable to save the score.");
   }
   return await res.json();
+}
+
+/* =========================================================================
+ * Monthly Parkers (PostgreSQL multi-tenant)
+ * ========================================================================= */
+
+/** Abonne mensuel persiste en base PostgreSQL. */
+export interface ParkerRow {
+  id: string;
+  property: string;
+  parker_code: string | null;
+  name: string;
+  company: string | null;
+  email: string | null;
+  vehicle: string | null;
+  plate: string | null;
+  space_type: string | null;
+  rate: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  card: string | null;
+  card_status: string | null;
+  status: string;
+}
+
+/** Facture d'un abonne mensuel persistee en base PostgreSQL. */
+export interface InvoiceRow {
+  id: string;
+  parker_id: string;
+  period: string | null;
+  amount_due: number;
+  due_date: string;
+  paid_date: string | null;
+  amount_paid: number;
+  method: string | null;
+}
+
+/** Charge utile de creation d'un abonne mensuel. */
+export type NewParker = Omit<ParkerRow, "id">;
+
+/** Charge utile de facture rattachee a un abonne par cle temporaire lors d'un import. */
+export type MonthlyInvoiceWithKey = Omit<InvoiceRow, "id" | "parker_id"> & {
+  parkerKey: string;
+};
+
+/** Reponse complete du store Monthly Parkers pour l'organisation active. */
+export interface MonthlyStoreResponse {
+  parkers: ParkerRow[];
+  invoices: InvoiceRow[];
+}
+
+/** Charge utile de remplacement atomique des abonnes et factures d'une propriete. */
+export interface MonthlyReplacePayload {
+  property: string;
+  parkers: NewParker[];
+  invoices: MonthlyInvoiceWithKey[];
+}
+
+/** Reponse du remplacement atomique d'une propriete Monthly Parkers. */
+export interface MonthlyReplaceResponse {
+  parkers_count: number;
+  invoices_count: number;
+}
+
+/** Reponse de suppression d'un abonne mensuel. */
+export interface MonthlyDeleteResponse {
+  deleted: boolean;
+}
+
+/** Reponse du marquage comme payees des factures ouvertes d'un abonne. */
+export interface MonthlyMarkPaidResponse {
+  updated_count: number;
+}
+
+/** Normalise un enregistrement abonne recu du backend (conversion numerique sure du tarif). */
+function normalizeParkerRow(row: ParkerRow): ParkerRow {
+  return {
+    ...row,
+    rate: row.rate === null || row.rate === undefined ? null : Number(row.rate),
+  };
+}
+
+/** Execute une requete authentifiee JSON et traduit toute erreur via formatHumanApiError. */
+async function requestMonthlyJson<T>(
+  path: string,
+  init: Omit<RequestInit, "headers">,
+  fallback: string,
+  orgId?: string,
+  extraHeaders: HeadersInit = {},
+): Promise<T> {
+  try {
+    const res = await authFetch(path, init, orgId, extraHeaders);
+    if (!res.ok) {
+      const apiErr = await parseApiError(res, fallback);
+      throw new ApiError(apiErr.status, formatHumanApiError(apiErr, fallback), apiErr.code);
+    }
+    return (await res.json()) as T;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    throw new Error(formatHumanApiError(error, fallback));
+  }
+}
+
+/** Charge tous les abonnes mensuels et leurs factures pour l'organisation active. */
+export async function fetchMonthlyStore(orgId?: string): Promise<MonthlyStoreResponse> {
+  const data = await requestMonthlyJson<MonthlyStoreResponse>(
+    "/monthly/store",
+    {},
+    "Unable to load monthly parkers.",
+    orgId,
+  );
+  return {
+    parkers: (data.parkers ?? []).map(normalizeParkerRow),
+    invoices: (data.invoices ?? []).map((inv) => ({
+      ...inv,
+      amount_due: Number(inv.amount_due),
+      amount_paid: Number(inv.amount_paid),
+    })),
+  };
+}
+
+/** Remplace atomiquement les abonnes et factures d'une propriete dans PostgreSQL. */
+export async function replaceMonthlyProperty(
+  payload: MonthlyReplacePayload,
+  orgId?: string,
+): Promise<MonthlyReplaceResponse> {
+  return await requestMonthlyJson<MonthlyReplaceResponse>(
+    "/monthly/properties/replace",
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
+    "Unable to save imported monthly parkers.",
+    orgId,
+    { "Content-Type": "application/json" },
+  );
+}
+
+/** Cree un nouvel abonne mensuel dans PostgreSQL pour l'organisation active. */
+export async function createMonthlyParker(
+  payload: NewParker,
+  orgId?: string,
+): Promise<ParkerRow> {
+  const created = await requestMonthlyJson<ParkerRow>(
+    "/monthly/parkers",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    "Unable to add the monthly parker.",
+    orgId,
+    { "Content-Type": "application/json" },
+  );
+  return normalizeParkerRow(created);
+}
+
+/** Supprime un abonne mensuel et ses factures associees dans PostgreSQL. */
+export async function deleteMonthlyParker(
+  parkerId: string,
+  orgId?: string,
+): Promise<MonthlyDeleteResponse> {
+  return await requestMonthlyJson<MonthlyDeleteResponse>(
+    `/monthly/parkers/${encodeURIComponent(parkerId)}`,
+    { method: "DELETE" },
+    "Unable to remove the monthly parker.",
+    orgId,
+  );
+}
+
+/** Marque comme payees les factures ouvertes d'un abonne mensuel a la date donnee. */
+export async function markMonthlyParkerPaid(
+  parkerId: string,
+  paidDate: string,
+  orgId?: string,
+): Promise<MonthlyMarkPaidResponse> {
+  return await requestMonthlyJson<MonthlyMarkPaidResponse>(
+    `/monthly/parkers/${encodeURIComponent(parkerId)}/mark-paid`,
+    {
+      method: "POST",
+      body: JSON.stringify({ paid_date: paidDate }),
+    },
+    "Unable to mark the monthly parker as paid.",
+    orgId,
+    { "Content-Type": "application/json" },
+  );
 }

@@ -1,112 +1,45 @@
 import type { Cell, Dataset } from "./types";
 import { FIELDS } from "./detect";
 import { dayKey, toNumber, toText, toTimestamp } from "./values";
-import { supabase } from "./supabase";
 import { BALANCE_ON_FILE } from "./analyze";
 import { redactRecord } from "./cardGuard";
+import {
+  createMonthlyParker,
+  deleteMonthlyParker,
+  fetchMonthlyStore,
+  getStoredAccessToken,
+  markMonthlyParkerPaid,
+  replaceMonthlyProperty,
+  type InvoiceRow,
+  type MonthlyInvoiceWithKey,
+  type NewParker,
+  type ParkerRow,
+} from "./backendApi";
 
-export interface ParkerRow {
-  id: string;
-  property: string;
-  parker_code: string | null;
-  name: string;
-  company: string | null;
-  email: string | null;
-  vehicle: string | null;
-  plate: string | null;
-  space_type: string | null;
-  rate: number | null;
-  start_date: string | null;
-  end_date: string | null;
-  card: string | null;
-  card_status: string | null;
-  status: string;
-}
-
-export interface InvoiceRow {
-  id: string;
-  parker_id: string;
-  period: string | null;
-  amount_due: number;
-  due_date: string;
-  paid_date: string | null;
-  amount_paid: number;
-  method: string | null;
-}
-
-export type NewParker = Omit<ParkerRow, "id">;
+export type { InvoiceRow, NewParker, ParkerRow };
 
 interface Store {
   load(): Promise<{ parkers: ParkerRow[]; invoices: InvoiceRow[] }>;
-  replaceProperty(property: string, parkers: NewParker[], invoices: (Omit<InvoiceRow, "id" | "parker_id"> & { parkerKey: string })[]): Promise<void>;
+  replaceProperty(property: string, parkers: NewParker[], invoices: MonthlyInvoiceWithKey[]): Promise<void>;
   addParker(p: NewParker): Promise<ParkerRow>;
   removeParker(id: string): Promise<void>;
   markPaid(parkerId: string, paidDate: string): Promise<void>;
 }
 
-/* ---------------- Supabase (real accounts) ---------------- */
+/* ---------------- Backend Django Ninja (PostgreSQL) ---------------- */
 
-const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
-
-/** Supabase errors are plain objects: without this, the screen shows "[object Object]". */
-function readable(error: { message?: string; code?: string }): Error {
-  if (error.code === "42501") return new Error("monthly parkers can't be saved with this sign-in yet. Your file is still analyzed in ParkGrid Audit.");
-  return new Error(error.message || "the change could not be saved. Please try again.");
-}
-
-const supabaseStore: Store = {
-  async load() {
-    const sb = supabase!;
-    const page = async <T,>(table: string): Promise<T[]> => {
-      const out: T[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from(table).select("*").order("created_at").range(from, from + 999);
-        if (error) throw readable(error);
-        out.push(...((data ?? []) as T[]));
-        if (!data || data.length < 1000) break;
-      }
-      return out;
-    };
-    const [parkers, invoices] = await Promise.all([page<ParkerRow>("parkers"), page<InvoiceRow>("invoices")]);
-    return {
-      parkers: parkers.map((p) => ({ ...p, rate: num(p.rate) })),
-      invoices: invoices.map((i) => ({ ...i, amount_due: Number(i.amount_due), amount_paid: Number(i.amount_paid) })),
-    };
+/** Adaptateur de stockage Monthly Parkers vers les endpoints PostgreSQL Django Ninja. */
+const djangoStore: Store = {
+  load: () => fetchMonthlyStore(),
+  replaceProperty: async (property, parkers, invoices) => {
+    await replaceMonthlyProperty({ property, parkers, invoices });
   },
-  async replaceProperty(property, parkers, invoices) {
-    const sb = supabase!;
-    const { error: delErr } = await sb.from("parkers").delete().eq("property", property);
-    if (delErr) throw readable(delErr);
-    const idByKey = new Map<string, string>();
-    for (let i = 0; i < parkers.length; i += 500) {
-      const { data, error } = await sb.from("parkers").insert(parkers.slice(i, i + 500)).select("id, parker_code, name");
-      if (error) throw readable(error);
-      for (const r of data ?? []) idByKey.set(keyOf(r.parker_code, r.name), r.id);
-    }
-    const rows = invoices
-      .map(({ parkerKey, ...inv }) => ({ ...inv, parker_id: idByKey.get(parkerKey) }))
-      .filter((r): r is typeof r & { parker_id: string } => !!r.parker_id);
-    for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await sb.from("invoices").insert(rows.slice(i, i + 500));
-      if (error) throw readable(error);
-    }
+  addParker: (p) => createMonthlyParker(p),
+  removeParker: async (id) => {
+    await deleteMonthlyParker(id);
   },
-  async addParker(p) {
-    const { data, error } = await supabase!.from("parkers").insert(p).select("*").single();
-    if (error) throw readable(error);
-    return { ...(data as ParkerRow), rate: num((data as ParkerRow).rate) };
-  },
-  async removeParker(id) {
-    const { error } = await supabase!.from("parkers").delete().eq("id", id);
-    if (error) throw readable(error);
-  },
-  async markPaid(parkerId, paidDate) {
-    const { data, error } = await supabase!.from("invoices").select("id, amount_due").eq("parker_id", parkerId).is("paid_date", null);
-    if (error) throw readable(error);
-    for (const inv of data ?? []) {
-      const { error: e2 } = await supabase!.from("invoices").update({ paid_date: paidDate, amount_paid: inv.amount_due, method: "Recorded in ParkGrid" }).eq("id", inv.id);
-      if (e2) throw readable(e2);
-    }
+  markPaid: async (parkerId, paidDate) => {
+    await markMonthlyParkerPaid(parkerId, paidDate);
   },
 };
 
@@ -185,7 +118,19 @@ function cardSafe(store: Store): Store {
   };
 }
 
-export const monthlyStore: Store = cardSafe(supabase ? supabaseStore : localStore);
+/** Selectionne dynamiquement le store PostgreSQL (session Django active) ou localStorage (mode demo). */
+function activeStore(): Store {
+  return cardSafe(getStoredAccessToken() ? djangoStore : localStore);
+}
+
+export const monthlyStore: Store = {
+  load: () => activeStore().load(),
+  replaceProperty: (property, parkers, invoices) =>
+    activeStore().replaceProperty(property, parkers, invoices),
+  addParker: (p) => activeStore().addParker(p),
+  removeParker: (id) => activeStore().removeParker(id),
+  markPaid: (parkerId, paidDate) => activeStore().markPaid(parkerId, paidDate),
+};
 
 /* ---------------- Conversions ---------------- */
 

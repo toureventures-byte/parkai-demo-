@@ -70,7 +70,7 @@ export const SAMPLE_FILES = [
 const isMonthlyKind = (d: Dataset) => d.kind === "roster" || d.kind === "payments";
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { userId } = useAuth();
+  const { userId, mode, activeOrgId } = useAuth();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [monthly, setMonthly] = useState<{ parkers: ParkerRow[]; invoices: InvoiceRow[] }>({ parkers: [], invoices: [] });
   const [monthlyStatus, setMonthlyStatus] = useState<DataState["monthlyStatus"]>("idle");
@@ -82,6 +82,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [summaries, setSummaries] = useState<Record<string, Summary>>({});
   const aiStatusRef = useRef<AiStatus>("unknown");
   const requested = useRef(new Set<string>());
+  const monthlyReqSeq = useRef(0);
 
   const noteAi = useCallback((ok: boolean) => {
     aiStatusRef.current = ok ? "online" : "offline";
@@ -90,12 +91,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const reloadMonthly = useCallback(async () => {
     if (!userId) return;
+    const seq = ++monthlyReqSeq.current;
     setMonthlyStatus("loading");
     try {
-      setMonthly(await monthlyStore.load());
+      const next = await monthlyStore.load();
+      if (seq !== monthlyReqSeq.current) return;
+      setMonthly(next);
       setMonthlyStatus("idle");
       setMonthlyError("");
     } catch (e) {
+      if (seq !== monthlyReqSeq.current) return;
       setMonthlyStatus("error");
       setMonthlyError(e instanceof Error ? e.message : String(e));
     }
@@ -173,9 +178,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }));
   }, [importMonthly, reloadMonthly]);
 
-  // Load this account's monthly parkers; forget the previous account's files when someone else signs in.
+  // Charge les abonnes mensuels pour la session active et reinitialise l'etat lors d'un changement d'utilisateur ou d'organisation.
   const lastUser = useRef<string | null>(null);
+  const lastScope = useRef<string | null>(null);
   useEffect(() => {
+    const scope = userId ? `${userId}|${mode}|${activeOrgId ?? ""}` : null;
     if (lastUser.current && lastUser.current !== userId) {
       setDatasets([]);
       setNotices([]);
@@ -183,10 +190,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       requested.current.clear();
       setMonthly({ parkers: [], invoices: [] });
       void clearFiles();
+    } else if (lastScope.current && lastScope.current !== scope) {
+      setMonthly({ parkers: [], invoices: [] });
     }
     lastUser.current = userId;
-    if (userId) void reloadMonthly();
-  }, [userId, reloadMonthly]);
+    lastScope.current = scope;
+    if (userId) {
+      void reloadMonthly();
+    } else {
+      // Invalide toute requete en cours apres deconnexion pour eviter un remplissage tardif.
+      monthlyReqSeq.current += 1;
+      setMonthlyStatus("idle");
+      setMonthlyError("");
+    }
+  }, [userId, mode, activeOrgId, reloadMonthly]);
 
   // Restore files saved in this browser after a page refresh.
   const restored = useRef(false);
