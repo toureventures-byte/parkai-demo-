@@ -5,7 +5,7 @@ import { DataProvider } from "./context/DataContext";
 import { AppShell } from "./components/layout/AppShell";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ModuleDisabled } from "./components/ui/ModuleDisabled";
-import { isModuleEnabled, type ModuleKey } from "./lib/organization";
+import type { ModuleKey } from "./lib/organization";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import SetNewPassword from "./pages/SetNewPassword";
@@ -36,15 +36,16 @@ function RequireModule({
   label,
   children,
 }: {
-  module: ModuleKey;
+  /** Module requis. Avec une liste, un seul module actif suffit. */
+  module: ModuleKey | ModuleKey[];
   label: string;
   children: ReactNode;
 }) {
-  const { activeOrganization, profileLoading } = useAuth();
+  const { hasModule, profileLoading } = useAuth();
   if (profileLoading) {
     return <PageFallback />;
   }
-  if (!isModuleEnabled(activeOrganization, module)) {
+  if (![module].flat().some(hasModule)) {
     return <ModuleDisabled moduleName={label} />;
   }
   return <>{children}</>;
@@ -80,7 +81,7 @@ function App() {
                     <Route
                       path="data"
                       element={
-                        <RequireModule module="audit_insights" label="Upload data">
+                        <RequireModule module={["audit_insights", "monthly_parkers"]} label="Upload data">
                           <UploadData />
                         </RequireModule>
                       }

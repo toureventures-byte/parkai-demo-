@@ -203,7 +203,7 @@ function MonthlyFlags({ report }: { report: PropertyReport }) {
 
 export default function Insights() {
   const { reports, datasets, aiStatus, summaries, filesStatus } = useData();
-  const { canEditData } = useAuth();
+  const { canEditData, hasModule } = useAuth();
   const { selectedProperty } = useFacility();
   const [downloading, setDownloading] = useState(false);
   const current = reports.find((r) => r.property === selectedProperty?.dataName);
@@ -215,7 +215,7 @@ export default function Insights() {
         icon={FileSpreadsheet}
         product="ParkGrid Audit"
         title={selectedProperty ? `No files for ${selectedProperty.name}` : "No data yet"}
-        detail="Upload a ticket export, PARCS file, daily report or monthly roster, and ParkGrid builds the dashboard and audit here."
+        detail={`Upload a ticket export, PARCS file${hasModule("monthly_parkers") ? ", daily report or monthly roster" : " or daily report"}, and ParkGrid builds the dashboard and audit here.`}
         withData={reports.map((r) => r.property)}
       >
         {canEditData && <Link to="/app/data" className="inline-flex min-h-[40px] items-center rounded-lg bg-electric-200 px-5 py-2 text-sm font-semibold text-ink hover:bg-electric-100">Upload data</Link>}
@@ -241,9 +241,9 @@ export default function Insights() {
         description={[fmtPeriod(current.period), current.monthly ? `as of ${fmtDay(current.asOf)}` : ""].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Link to="/app/assistant" className="inline-flex items-center rounded-lg bg-white/[0.06] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-[40px] font-medium text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]">
+            {hasModule("ai_assistant") && <Link to="/app/assistant" className="inline-flex items-center rounded-lg bg-white/[0.06] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-[40px] font-medium text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]">
               Ask ParkGrid
-            </Link>
+            </Link>}
             <Button size="sm" onClick={() => void download()} disabled={downloading}>
               {downloading && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Download report
             </Button>

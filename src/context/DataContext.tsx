@@ -72,7 +72,11 @@ export const SAMPLE_FILES = [
 const isMonthlyKind = (d: Dataset) => d.kind === "roster" || d.kind === "payments";
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { userId, mode, activeOrgId } = useAuth();
+  const { userId, mode, activeOrgId, hasModule, profileLoading } = useAuth();
+  // A disabled module is never requested: the server would refuse, and there is nothing to show.
+  const auditOn = hasModule("audit_insights");
+  const monthlyOn = hasModule("monthly_parkers");
+  const aiOn = hasModule("ai_assistant");
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [monthly, setMonthly] = useState<{ parkers: ParkerRow[]; invoices: InvoiceRow[] }>({ parkers: [], invoices: [] });
   const [monthlyStatus, setMonthlyStatus] = useState<DataState["monthlyStatus"]>("idle");
@@ -98,7 +102,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reloadMonthly = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || !monthlyOn) return;
     const seq = ++monthlyReqSeq.current;
     setMonthlyStatus("loading");
     try {
@@ -112,10 +116,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setMonthlyStatus("error");
       setMonthlyError(e instanceof Error ? e.message : String(e));
     }
-  }, [userId]);
+  }, [userId, monthlyOn]);
 
   const reloadFiles = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || !auditOn) return;
     const seq = ++filesReqSeq.current;
     touched.current = { sources: new Set(), removed: new Set() };
     setFilesStatus("loading");
@@ -135,7 +139,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setFilesStatus("error");
       setFilesError(`Couldn't load your files: ${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [userId]);
+  }, [userId, auditOn]);
 
   /** Copy uploaded roster / payment tables for one property into Monthly parkers. */
   const importQueue = useRef<Promise<void>>(Promise.resolve());
@@ -157,8 +161,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const analysisSets = useMemo(
-    () => [...datasets.filter((d) => !(isMonthlyKind(d) && d.imported !== undefined)), ...datasetsFromRows(monthly.parkers, monthly.invoices)],
-    [datasets, monthly],
+    () => [
+      ...datasets.filter((d) => (isMonthlyKind(d) ? monthlyOn && d.imported === undefined : auditOn)),
+      ...datasetsFromRows(monthly.parkers, monthly.invoices),
+    ],
+    [datasets, monthly, auditOn, monthlyOn],
   );
   const setSite = useCallback((property: string, info: SiteInfo) => {
     setSites((cur) => ({ ...cur, [property]: info }));
@@ -185,9 +192,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
             : []),
         ]);
         if (!tables.length) throw new Error("No table found in this file.");
-        const detected = tables.map((t) => detectDataset(t));
+        // Without ParkGrid Audit, a file only feeds Monthly parkers. An unrecognized one stays: its type can be picked.
+        const detected = tables.map((t) => detectDataset(t)).filter((d) => auditOn || isMonthlyKind(d) || d.kind === "unknown");
+        if (!detected.length) {
+          throw new Error("This is not a monthly roster or a payment history. ParkGrid Audit is disabled for your organization.");
+        }
         const monthlyTables = detected.filter(isMonthlyKind);
-        if (monthlyTables.length) {
+        if (monthlyTables.length && monthlyOn) {
           if (!withMonthly) {
             // An old copy: the saved Monthly parkers are more recent.
             monthlyTables.forEach((d) => { d.imported = 0; });
@@ -210,7 +221,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const show = (tables: Dataset[]) =>
           setDatasets((prev) => [...prev.filter((d) => d.source !== file.name && d.source !== source), ...tables]);
         try {
-          show(await saveAuditFile(source, detected));
+          show(auditOn ? await saveAuditFile(source, detected) : detected);
           setErrors((e) => e.filter((x) => x.file !== file.name));
         } catch (e) {
           allSaved = false;
@@ -226,9 +237,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     }));
     return allSaved;
-  }, [importMonthly, reloadMonthly]);
+  }, [importMonthly, reloadMonthly, auditOn, monthlyOn]);
 
   // Charge les abonnes mensuels pour la session active et reinitialise l'etat lors d'un changement d'utilisateur ou d'organisation.
+  const dropMonthly = useCallback(() => {
+    monthlyReqSeq.current += 1;
+    setMonthly({ parkers: [], invoices: [] });
+    setMonthlyStatus("idle");
+    setMonthlyError("");
+  }, []);
+  const dropFiles = useCallback(() => {
+    filesReqSeq.current += 1;
+    setDatasets([]);
+    setSites({});
+    setFilesStatus("idle");
+    setFilesError("");
+  }, []);
   const lastScope = useRef<string | null>(null);
   useEffect(() => {
     const scope = userId ? `${userId}|${mode}|${activeOrgId ?? ""}` : null;
@@ -242,19 +266,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setMonthly({ parkers: [], invoices: [] });
     }
     lastScope.current = scope;
+    if (userId && profileLoading) return; // the modules of the organization are not known yet
     if (userId) {
-      void reloadMonthly();
-      void reloadFiles();
+      if (monthlyOn) void reloadMonthly();
+      else dropMonthly();
+      if (auditOn) void reloadFiles();
+      else dropFiles();
     } else {
       // Invalide toute requete en cours apres deconnexion pour eviter un remplissage tardif.
-      monthlyReqSeq.current += 1;
-      filesReqSeq.current += 1;
-      setFilesStatus("idle");
-      setFilesError("");
-      setMonthlyStatus("idle");
-      setMonthlyError("");
+      dropMonthly();
+      dropFiles();
     }
-  }, [userId, mode, activeOrgId, reloadMonthly, reloadFiles]);
+  }, [userId, mode, activeOrgId, profileLoading, auditOn, monthlyOn, reloadMonthly, reloadFiles, dropMonthly, dropFiles]);
 
   const [oldFiles, setOldFiles] = useState<File[]>([]);
   useEffect(() => {
@@ -266,12 +289,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   };
 
   const loadSample = useCallback(async () => {
-    const files = await Promise.all(SAMPLE_FILES.map(async (name) => {
+    const names = auditOn ? SAMPLE_FILES : SAMPLE_FILES.filter((name) => name.includes("Roster"));
+    const files = await Promise.all(names.map(async (name) => {
       const blob = await (await fetch(`/sample/${name}`)).blob();
       return new File([blob], name, { type: blob.type });
     }));
     await ingest(files);
-  }, [ingest]);
+  }, [ingest, auditOn]);
 
   /** Applies a choice at once and saves it shortly after, so typing a name sends one request. */
   const unsent = useRef(new Map<string, { changes: TableChanges; timer: number }>());
@@ -302,7 +326,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (requested.current.has(key)) return;
     requested.current.add(key);
 
-    setSummaries((s) => ({ ...s, [key]: { text: autoSummary(report), by: "auto", loading: true } }));
+    setSummaries((s) => ({ ...s, [key]: { text: autoSummary(report), by: "auto", loading: aiOn } }));
+    if (!aiOn) return;
     void askSummary(auditText([report]))
       .then((text) => {
         noteAi(true);
@@ -312,7 +337,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         noteAi(false);
         setSummaries((cur) => ({ ...cur, [key]: { ...cur[key], loading: false } }));
       });
-  }, [reports, noteAi]);
+  }, [reports, noteAi, aiOn]);
 
   const summariesByProperty = useMemo(() => {
     const out: Record<string, Summary> = {};
@@ -345,7 +370,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     datasets, reports, reading, errors, notices, aiStatus, summaries: summariesByProperty, sites, setSite,
     addFiles: async (files) => { await ingest(files); },
     loadSample,
-    filesStatus, filesError, reloadFiles,
+    filesStatus: profileLoading ? "loading" : filesStatus, filesError, reloadFiles,
     oldFiles: oldFiles.map((f) => f.name),
     shareOldFiles: async () => {
       for (const [property, site] of Object.entries(loadOldSites())) if (!sites[property]) setSite(property, site);
@@ -370,7 +395,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setMapping: (id, field, column) => change(id, (d) => ({ mapping: { ...d.mapping, [field]: column }, mappedBy: "user" })),
     clearAll: async () => {
       try {
-        await deleteAllAuditFiles();
+        if (auditOn) await deleteAllAuditFiles();
         filesReqSeq.current += 1; // a list still loading would bring them back
         setFilesStatus("idle");
         setFilesError("");
@@ -381,7 +406,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     },
     ensureSummary,
     noteAi,
-    monthly, monthlyStatus, monthlyError,
+    monthly, monthlyStatus: profileLoading ? "loading" : monthlyStatus, monthlyError,
     addParker: (p) => runMonthlyMutation(() => monthlyStore.addParker(p), false),
     removeParker: (id) => runMonthlyMutation(() => monthlyStore.removeParker(id), true),
     markPaid: (parkerId, paidDate) => runMonthlyMutation(() => monthlyStore.markPaid(parkerId, paidDate), true),

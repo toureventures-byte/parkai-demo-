@@ -5,6 +5,7 @@ import { Send, AlertTriangle } from "lucide-react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
+import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
 import { auditText, offlineAnswer } from "../lib/ai";
 import { askAssistant } from "../lib/auditFiles";
@@ -19,6 +20,8 @@ interface Message {
 
 export default function AIAssistant() {
   const { reports, aiStatus, noteAi, filesStatus } = useData();
+  const { hasModule } = useAuth();
+  const canUpload = hasModule("audit_insights") || hasModule("monthly_parkers");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -79,10 +82,14 @@ export default function AIAssistant() {
           ParkGrid Intelligence
         </p>
         <h1 className="mt-1 text-xl font-semibold text-white">ParkGrid Intelligence needs data to answer from</h1>
-        <p className="mt-2 text-sm text-slate-400">Upload your exports first. Then ask anything about revenue, cash, comps, tickets or monthly parkers.</p>
-        <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
+        <p className="mt-2 text-sm text-slate-400">
+          {canUpload
+            ? "Upload your exports first. Then ask anything about revenue, cash, comps, tickets or monthly parkers."
+            : "It answers from ParkGrid Audit and ParkGrid Monthly, which are disabled for your organization."}
+        </p>
+        {canUpload && <Link to="/app/data" className="mt-6 inline-flex items-center rounded-lg bg-electric-200 px-5 py-2.5 text-sm font-semibold text-ink hover:bg-electric-100">
           Upload data
-        </Link>
+        </Link>}
       </div>
     );
   }

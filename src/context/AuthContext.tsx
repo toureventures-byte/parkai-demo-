@@ -14,7 +14,7 @@ import {
   type AuthUser,
   type UserMembership,
 } from "../lib/backendApi";
-import { rememberOrganization } from "../lib/organization";
+import { isModuleEnabled, rememberOrganization, type ModuleKey } from "../lib/organization";
 import { formatRoleLabel, type OrgRole } from "../lib/intercomTypes";
 
 interface AuthState {
@@ -27,6 +27,8 @@ interface AuthState {
   activeOrgId: string | null;
   /** Organisation active issue de /auth/me (inclut enabled_modules). */
   activeOrganization: AuthOrganization | null;
+  /** Module active pour l'organisation ouverte. */
+  hasModule: (key: ModuleKey) => boolean;
   /** Indique si le chargement initial du profil /auth/me est en cours. */
   profileLoading: boolean;
   organizationName: string;
@@ -72,6 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBackendToken(token);
     setBackendUser(user);
     setActiveOrgId(orgId);
+    // Pages wait for the modules of the organization instead of asking for disabled ones.
+    if (token && token !== backendToken) setProfileLoading(true);
     if (!token) {
       setRawRole(null);
       setActiveOrganization(null);
@@ -187,6 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     userRole: formatRoleLabel(rawRole),
     activeOrgId: isAuthenticated ? activeOrgId : null,
     activeOrganization: resolvedActiveOrganization,
+    hasModule: (key) => isModuleEnabled(resolvedActiveOrganization, key),
     profileLoading: isAuthenticated && profileLoading,
     organizationName: activeMembership?.organization_name ?? "",
     organizations: isAuthenticated ? organizations : null,

@@ -64,6 +64,11 @@ export async function parseApiError(res: Response, fallbackMessage: string): Pro
   return new ApiError(res.status, detail, code);
 }
 
+/** Refus du serveur parce que le module est coupe, et non a cause du role de la personne. */
+export const MODULE_OFF = "This module is disabled for your organization.";
+export const isModuleOffError = (error: ApiError): boolean =>
+  error.status === 403 && /^Module '.*' is disabled/.test(error.detail);
+
 /** Traduit toute erreur API ou reseau en message clair en anglais US sans jargon technique (TR-134). */
 export function formatHumanApiError(
   error: unknown,
@@ -72,6 +77,9 @@ export function formatHumanApiError(
   if (error instanceof ApiError) {
     if (error.status === 401) {
       return "Your session has expired. Please sign in again.";
+    }
+    if (isModuleOffError(error)) {
+      return MODULE_OFF;
     }
     if (error.status === 403) {
       return "You do not have permission to view or update these settings.";
@@ -828,8 +836,9 @@ async function requestMonthlyJson<T>(
     const res = await authFetch(path, init, orgId, extraHeaders);
     if (!res.ok) {
       const apiErr = await parseApiError(res, fallback);
-      const message =
-        apiErr.status === 403
+      const message = isModuleOffError(apiErr)
+        ? MODULE_OFF
+        : apiErr.status === 403
           ? "Your role can view monthly parkers but not change them."
           : apiErr.status === 413
             ? "This list is too large to save in one import. Split the file and try again."

@@ -23,24 +23,31 @@ const owedIn = (r: PropertyReport) => sum((r.monthly?.parkers ?? []).map((p) => 
 
 type Calls = { calls: number; opened: number } | "loading" | "error";
 
-function useCallsToday(orgId: string | null): Calls {
+function useCallsToday(orgId: string | null, enabled: boolean): Calls {
   const [calls, setCalls] = useState<Calls>("loading");
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     setCalls("loading");
     fetchCallsToday()
       .then((today) => { if (!cancelled) setCalls(today); })
       .catch(() => { if (!cancelled) setCalls("error"); });
     return () => { cancelled = true; };
-  }, [orgId]);
+  }, [orgId, enabled]);
   return calls;
 }
 
 export default function Overview() {
-  const { organizationName, activeOrgId, canEditData, canEditIntercom } = useAuth();
+  const { organizationName, activeOrgId, canEditData, canEditIntercom, hasModule } = useAuth();
+  const auditOn = hasModule("audit_insights");
+  const monthlyOn = hasModule("monthly_parkers");
+  const voiceOn = hasModule("voice_intercom");
+  const filesOn = auditOn || monthlyOn;
+  /** Page of a property: the first one this organization can open. */
+  const propertyPage = auditOn ? "/app/insights" : monthlyOn ? "/app/monthly" : voiceOn ? "/app/intercom" : null;
   const { reports, filesStatus, filesError, monthlyStatus, monthlyError } = useData();
   const { properties, facilities, facilitiesLoading, facilitiesError, linkTo } = useFacility();
-  const calls = useCallsToday(activeOrgId);
+  const calls = useCallsToday(activeOrgId, voiceOn);
 
   const attention = useMemo(
     () => reports
@@ -57,11 +64,11 @@ export default function Overview() {
   const behind = sum(reports.map((r) => (r.monthly?.parkers ?? []).filter((p) => p.balance > 0).length));
   const flags = sum(reports.map((r) => flagsIn(r).length));
   const cards = [
-    { label: "Flagged by the audit", value: money(sum(reports.map(flaggedIn))), sub: reports.length ? plural(flags, "point to check", "points to check") : "No files yet" },
-    { label: "Owed by monthly parkers", value: money(sum(reports.map(owedIn))), sub: behind ? `${plural(behind, "parker", "parkers")} behind` : "Nobody is behind" },
-    { label: "Calls today", value: typeof calls === "string" ? "-" : calls.calls.toLocaleString(), sub: calls === "error" ? "Couldn't load. Refresh the page." : calls === "loading" ? "Loading…" : `${plural(calls.opened, "gate", "gates")} opened` },
-    { label: "Properties", value: properties.length.toLocaleString(), sub: `${reports.length.toLocaleString()} with data` },
-  ];
+    { on: auditOn, label: "Flagged by the audit", value: money(sum(reports.map(flaggedIn))), sub: reports.length ? plural(flags, "point to check", "points to check") : "No files yet" },
+    { on: monthlyOn, label: "Owed by monthly parkers", value: money(sum(reports.map(owedIn))), sub: behind ? `${plural(behind, "parker", "parkers")} behind` : "Nobody is behind" },
+    { on: voiceOn, label: "Calls today", value: typeof calls === "string" ? "-" : calls.calls.toLocaleString(), sub: calls === "error" ? "Couldn't load. Refresh the page." : calls === "loading" ? "Loading…" : `${plural(calls.opened, "gate", "gates")} opened` },
+    { on: true, label: "Properties", value: properties.length.toLocaleString(), sub: filesOn ? `${reports.length.toLocaleString()} with data` : "" },
+  ].filter((c) => c.on);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -73,12 +80,16 @@ export default function Overview() {
         </div>
       )}
 
-      {!reports.length && !error && (
+      {!reports.length && !error && filesOn && (
         <Card className="mb-6">
           <h2 className="text-sm font-semibold text-white">Start with your files</h2>
           <p className="mt-1 text-sm text-slate-400">
             {canEditData
-              ? "Upload a ticket export, a daily report or your monthly roster. ParkGrid shows missing money and late payers here."
+              ? auditOn && monthlyOn
+                ? "Upload a ticket export, a daily report or your monthly roster. ParkGrid shows missing money and late payers here."
+                : auditOn
+                  ? "Upload a ticket export or a daily report. ParkGrid shows missing money here."
+                  : "Upload your monthly roster. ParkGrid shows late payers here."
               : "Nothing has been uploaded yet. Ask an owner or a manager to add your files."}
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
@@ -104,7 +115,7 @@ export default function Overview() {
           <ul className="divide-y divide-white/[0.05]">
             {attention.slice(0, 5).map((f) => (
               <li key={`${f.property}-${f.id}`}>
-                <Link to={linkTo("/app/insights", f.property)} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.03] sm:px-5">
+                <Link to={linkTo(auditOn ? "/app/insights" : "/app/monthly", f.property)} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.03] sm:px-5">
                   <Badge tone={SEVERITY_TONE[f.severity]} dot className="hidden sm:inline-flex">{SEVERITY_LABEL[f.severity]}</Badge>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-white">{f.title}</span>
@@ -132,19 +143,26 @@ export default function Overview() {
               ].filter(Boolean) : [];
               const flagged = report ? flaggedIn(report) : 0;
               const owed = report ? owedIn(report) : 0;
-              return (
-                <li key={p.key}>
-                  <Link to={`/app/insights?facility=${encodeURIComponent(p.key)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.03] sm:px-5">
+              const row = (
+                <>
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-sm font-medium text-white">{p.name}</span>
-                      <span className="block text-xs text-slate-500 tabular-nums">{report ? facts.join(" · ") || "Files uploaded" : "No files yet"}</span>
+                      <span className="block text-xs text-slate-500 tabular-nums">{report ? facts.join(" · ") || "Files uploaded" : filesOn ? "No files yet" : [p.facility?.city, p.facility?.state].filter(Boolean).join(", ")}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
                       {flagged > 0 && <Badge tone="critical">{money(flagged)} flagged</Badge>}
                       {owed > 0 && <Badge tone="warning">{money(owed)} owed</Badge>}
                     </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
-                  </Link>
+                    {propertyPage && <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />}
+                </>
+              );
+              return (
+                <li key={p.key}>
+                  {propertyPage ? (
+                    <Link to={`${propertyPage}?facility=${encodeURIComponent(p.key)}`} className="flex items-center gap-3 px-4 py-3 sm:px-5 hover:bg-white/[0.03]">{row}</Link>
+                  ) : (
+                    <div className="flex items-center gap-3 px-4 py-3 sm:px-5">{row}</div>
+                  )}
                 </li>
               );
             })}

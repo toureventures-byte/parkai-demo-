@@ -73,7 +73,11 @@ function MappingTable({ ds }: { ds: Dataset }) {
 
 function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) {
   const { removeDataset, setKind, setProperty, reimport } = useData();
-  const { canEditData } = useAuth();
+  const { canEditData, hasModule } = useAuth();
+  const auditOn = hasModule("audit_insights");
+  const monthlyOn = hasModule("monthly_parkers");
+  const isMonthly = ds.kind === "roster" || ds.kind === "payments";
+  const kinds = auditOn ? KINDS : KINDS.filter((k) => k === "roster" || k === "payments" || k === "unknown");
   const { linkTo } = useFacility();
   const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState(false);
@@ -101,7 +105,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
           className="rounded border border-white/10 bg-navy-900 px-2 py-1.5 text-xs text-slate-100 focus:outline-none"
           aria-label="File type"
         >
-          {KINDS.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
+          {kinds.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
         </select>
         {ok ? (
           <Badge tone="success" dot>{ds.mappedBy === "ai" ? "AI-mapped" : ds.mappedBy === "user" ? "Edited" : "Auto-mapped"}</Badge>
@@ -114,7 +118,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
         {confirming && (
           <ConfirmDialog
             title={`Remove ${ds.source}?`}
-            detail="It disappears from the audit for everyone in your organization. Monthly parkers already imported stay."
+            detail={auditOn ? "It disappears from the audit for everyone in your organization. Monthly parkers already imported stay." : "It leaves this list. Monthly parkers already imported stay."}
             onCancel={() => setConfirming(false)}
             onConfirm={async () => { await removeDataset(ds.id); setConfirming(false); }}
           />
@@ -132,7 +136,8 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
           />
           <datalist id="pg-properties">{properties.map((p) => <option key={p} value={p} />)}</datalist>
         </label>
-        {(ds.kind === "roster" || ds.kind === "payments") && ok && (
+        {isMonthly && ok && !monthlyOn && <span className="text-slate-400">Not used: ParkGrid Monthly is disabled for your organization.</span>}
+        {isMonthly && ok && monthlyOn && (
           ds.importError ? (
             <span className="flex items-center gap-1 text-rose-300"><AlertTriangle className="h-3.5 w-3.5" /> Couldn't import: {ds.importError}</span>
           ) : ds.imported ? (
@@ -141,7 +146,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
             </Link>
           ) : null
         )}
-        {canEditData && (ds.kind === "roster" || ds.kind === "payments") && ok && (ds.mappedBy === "user" || ds.importError || ds.imported === 0) && (
+        {canEditData && monthlyOn && isMonthly && ok && (ds.mappedBy === "user" || ds.importError || ds.imported === 0) && (
           <button onClick={() => void reimport(ds.id)} className="text-electric-300 hover:text-electric-200 [@media(pointer:coarse)]:min-h-[40px]">
             {ds.imported ? "Re-import with these settings" : "Import to Monthly parkers"}
           </button>
@@ -163,7 +168,8 @@ export default function UploadData() {
     datasets, reports, reading, errors, notices, addFiles, loadSample, clearAll,
     filesStatus, filesError, reloadFiles, oldFiles, shareOldFiles, discardOldFiles,
   } = useData();
-  const { canEditData } = useAuth();
+  const { canEditData, hasModule } = useAuth();
+  const auditOn = hasModule("audit_insights");
   const [confirming, setConfirming] = useState(false);
   const { facilities } = useFacility();
   const [sharing, setSharing] = useState(false);
@@ -184,14 +190,16 @@ export default function UploadData() {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         eyebrow="Data"
-        title="Upload your exports"
-        description="Drop in the files your gate, valet, LPR or billing systems already produce. ParkGrid figures out what each one is, and everyone in your organization sees the result."
+        title={auditOn ? "Upload your exports" : "Upload your monthly roster"}
+        description={auditOn
+          ? "Drop in the files your gate, valet, LPR or billing systems already produce. ParkGrid figures out what each one is, and everyone in your organization sees the result."
+          : "Drop in your roster, with the payment history if you have it. The parkers go straight to ParkGrid Monthly for everyone in your organization."}
         actions={datasets.length > 0 && (
           <>
             {canEditData && <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>Clear all</Button>}
             {usable.length > 0 && (
-              <Link to="/app/insights" className="inline-flex items-center rounded-lg bg-electric-200 px-4 py-2 text-sm font-medium text-ink shadow-glow hover:bg-electric-100">
-                View insights
+              <Link to={auditOn ? "/app/insights" : "/app/monthly"} className="inline-flex items-center rounded-lg bg-electric-200 px-4 py-2 text-sm font-medium text-ink shadow-glow hover:bg-electric-100">
+                {auditOn ? "View insights" : "View monthly parkers"}
               </Link>
             )}
           </>
@@ -201,13 +209,13 @@ export default function UploadData() {
       {confirming && (
         <ConfirmDialog
           title="Remove every uploaded file?"
-          detail="The audit becomes empty for everyone in your organization. Monthly parkers stay. This can't be undone."
+          detail={auditOn ? "The audit becomes empty for everyone in your organization. Monthly parkers stay. This can't be undone." : "This list becomes empty. Monthly parkers already imported stay."}
           onCancel={() => setConfirming(false)}
           onConfirm={async () => { await clearAll(); setConfirming(false); }}
         />
       )}
 
-      {canEditData && oldFiles.length > 0 && (
+      {canEditData && auditOn && oldFiles.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-electric-500/20 bg-electric-500/5 px-4 py-3 text-sm text-slate-200">
           <p className="min-w-0 flex-1 basis-60 break-words">
             {oldFiles.length === 1 ? "1 file is" : `${oldFiles.length} files are`} saved only in this browser: {oldFiles.map(redactCards).join(", ")}. Share with your organization?
@@ -234,7 +242,7 @@ export default function UploadData() {
       >
         <UploadCloud className="h-9 w-9 text-electric-400" />
         <p className="mt-3 text-base font-medium text-white">Drop CSV, Excel or PDF files here</p>
-        <p className="mt-1 text-sm text-slate-400">Ticket exports, PARCS transactions, daily reports, monthly rosters, payment history</p>
+        <p className="mt-1 text-sm text-slate-400">{auditOn ? "Ticket exports, PARCS transactions, daily reports, monthly rosters, payment history" : "Monthly rosters, payment history"}</p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <Button onClick={() => input.current?.click()}>Browse files</Button>
           <Button variant="secondary" onClick={() => void loadSample()}>
@@ -299,7 +307,7 @@ export default function UploadData() {
           <div className="space-y-3">
             {datasets.map((d) => <DatasetCard key={d.id} ds={d} properties={known} />)}
           </div>
-          {reports.length > 0 && (
+          {reports.length > 0 && auditOn && (
             <div className="mt-6 flex justify-end">
               <Link to="/app/insights" className="inline-flex items-center rounded-lg bg-electric-200 px-6 py-3 text-sm font-semibold text-ink shadow-glow hover:bg-electric-100">
                 See dashboards and audit for {reports.length} propert{reports.length > 1 ? "ies" : "y"}

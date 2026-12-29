@@ -1,5 +1,5 @@
 import type { Cell, Dataset, DatasetKind, Mapping, SiteInfo } from "./types";
-import { ApiError, authFetch, parseApiError } from "./backendApi";
+import { ApiError, authFetch, parseApiError, isModuleOffError, MODULE_OFF } from "./backendApi";
 
 /** Uploaded tables, saved on the server and shared by every member of the organization. */
 
@@ -40,6 +40,7 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
     413: "This file is too large to save. Split it by month and try again.",
     422: "This file contains values that can't be saved.",
   };
+  if (isModuleOffError(error)) throw new ApiError(res.status, MODULE_OFF, error.code);
   throw new ApiError(res.status, message[res.status] ?? (res.status >= 500 ? "The server had a problem. Please try again." : error.detail), error.code);
 }
 

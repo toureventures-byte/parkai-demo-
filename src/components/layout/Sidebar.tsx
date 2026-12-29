@@ -24,8 +24,8 @@ interface NavItem {
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
-  /** Cle du module requis pour afficher l'entree de menu (absente pour les pages coeur). */
-  module?: ModuleKey;
+  /** Module requis pour afficher l'entree (un seul suffit s'il y en a plusieurs ; absent pour les pages coeur). */
+  module?: ModuleKey | ModuleKey[];
 }
 
 interface NavSection {
@@ -50,7 +50,7 @@ const navSections: NavSection[] = [
     label: "Intelligence & Audit",
     items: [
       { to: "/app/insights", label: "ParkGrid Audit", icon: BarChart3, module: "audit_insights" },
-      { to: "/app/data", label: "Upload data", icon: UploadCloud, module: "audit_insights" },
+      { to: "/app/data", label: "Upload data", icon: UploadCloud, module: ["audit_insights", "monthly_parkers"] },
       { to: "/app/assistant", label: "ParkGrid Intelligence", icon: MessageSquare, module: "ai_assistant" },
     ],
   },
@@ -68,7 +68,7 @@ function visibleSections(showVoiceDemo: boolean, activeOrganization: AuthOrganiz
       ...section,
       items: section.items.filter((item) => {
         if (item.to === VOICE_DEMO_PATH && !showVoiceDemo) return false;
-        if (item.module && !isModuleEnabled(activeOrganization, item.module)) return false;
+        if (item.module && ![item.module].flat().some((key) => isModuleEnabled(activeOrganization, key))) return false;
         return true;
       }),
     }))
