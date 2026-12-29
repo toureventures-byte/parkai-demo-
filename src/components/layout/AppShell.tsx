@@ -4,7 +4,7 @@ import { Sidebar, MobileBottomNav } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { FacilityContext } from "./facilityContext";
 import { useAuth } from "../../context/AuthContext";
-import { fetchFacilities, type BackendFacility } from "../../lib/backendApi";
+import { fetchFacilities, fetchVoiceDemoInfo, type BackendFacility } from "../../lib/backendApi";
 
 /** Coque applicative responsive : sidebar desktop, topbar globale et barre mobile fixe. */
 export function AppShell() {
@@ -14,6 +14,8 @@ export function AppShell() {
   const [facilitiesLoading, setFacilitiesLoading] = useState(mode === "django");
   const [facilitiesError, setFacilitiesError] = useState<unknown>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  // Organization confirmed by the server as allowed to open the Voice AI demo.
+  const [demoOrgId, setDemoOrgId] = useState<string | null>(null);
 
   const reloadFacilities = useCallback(() => {
     setReloadTick((t) => t + 1);
@@ -48,6 +50,23 @@ export function AppShell() {
       cancelled = true;
     };
   }, [isAuthenticated, mode, activeOrgId, reloadTick]);
+
+  useEffect(() => {
+    if (!isAuthenticated || mode !== "django" || !activeOrgId) return;
+    let cancelled = false;
+    fetchVoiceDemoInfo(activeOrgId)
+      .then(() => {
+        if (!cancelled) setDemoOrgId(activeOrgId);
+      })
+      .catch(() => {
+        if (!cancelled) setDemoOrgId(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, mode, activeOrgId]);
+
+  const showVoiceDemo = mode === "django" && activeOrgId !== null && demoOrgId === activeOrgId;
 
   const urlFacilityId = searchParams.get("facility") ?? "";
 
@@ -118,14 +137,14 @@ export function AppShell() {
       }}
     >
       <div className="flex min-h-screen bg-navy-900 text-slate-100">
-        <Sidebar />
+        <Sidebar showVoiceDemo={showVoiceDemo} />
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
           <Topbar />
           <main className="flex-1 px-4 py-5 pb-24 md:px-6 md:py-6 lg:px-8 lg:py-8">
             <Outlet />
           </main>
         </div>
-        <MobileBottomNav />
+        <MobileBottomNav showVoiceDemo={showVoiceDemo} />
       </div>
     </FacilityContext.Provider>
   );

@@ -9,6 +9,14 @@
   body {
     @apply bg-navy-900 text-slate-200 font-sans antialiased;
   }
+  /* iPhone zooms the page when a field under 16px gets the focus, and stays zoomed. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
   h1, h2, h3 {
     @apply font-display;
   }

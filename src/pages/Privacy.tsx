@@ -27,17 +27,21 @@ export default function Privacy() {
                 <strong className="font-medium text-white">Uploaded POS and Operational Exports:</strong>{" "}
                 CSV, Excel, and PDF files you upload from your PARCS, valet, LPR, or billing
                 systems, including transaction summaries, lane counts, validation logs, and monthly
-                parker rosters.
+                parker rosters. We keep the information needed for your reports. Original files sent
+                to our servers are deleted once they have been read. A copy of a file may also stay
+                in your own browser, on your device, until you clear it.
               </li>
               <li>
                 <strong className="font-medium text-white">Intercom Call Logs and Transcripts:</strong>{" "}
-                Call metadata, timestamps, lane identifiers, routing decisions, audio recordings
-                (when enabled by the operator), and transcripts generated through ParkGrid Voice.
+                Caller phone number, timestamps, lane identifiers, actions taken, transcripts, and
+                call summaries generated through ParkGrid Voice, plus audio recordings only when the
+                operator enables them. Calls are answered by an automated virtual attendant.
               </li>
               <li>
                 <strong className="font-medium text-white">Service and Security Telemetry:</strong>{" "}
-                Authentication tokens, IP addresses, browser user-agent details, and error logs
-                strictly necessary to keep your workspace secure and reliable.
+                Authentication tokens, IP addresses, browser user-agent details, error logs, and a
+                record of sign-ins and of who viewed or changed data, strictly necessary to keep your
+                workspace secure and reliable.
               </li>
             </ul>
           </section>
@@ -63,15 +67,22 @@ export default function Privacy() {
 
           <section className="rounded-xl border border-electric-500/20 bg-navy-800/60 p-6">
             <h2 className="text-xl font-semibold text-white">
-              4. Payment Card Non-Scope Statement (PCI DSS)
+              4. Payment Card Data
             </h2>
             <p className="mt-3">
-              ParkGrid is designed to operate strictly outside PCI DSS cardholder data scope. Our
-              ParkGrid Voice AI intercom never requests, collects, processes, or stores payment
-              card numbers (PAN), card verification codes (CVV/CVC), PINs, or bank account
-              credentials. Any driver payments or billing settlements are handled exclusively by
-              PCI-DSS compliant third-party payment processors or the parking operator's existing
-              gate and billing systems.
+              ParkGrid does not process payments and does not need payment card data. Driver
+              payments are handled by the parking operator's own payment provider, gate, and billing
+              systems. Our virtual attendant is instructed never to ask for card numbers, security
+              codes, or PINs, and to stop a caller who starts to share them.
+            </p>
+            <p className="mt-3">
+              If a caller says a card number anyway, or an uploaded file contains one, automated
+              filters are designed to remove it before the information is saved in ParkGrid. No
+              filter is perfect, so please do not send us card data. What a caller says is processed
+              by our telephone, speech, and AI providers before it reaches these filters.
+            </p>
+            <p className="mt-3">
+              This section describes how the Service is designed. It is not a PCI DSS certification.
             </p>
           </section>
 
@@ -89,14 +100,13 @@ export default function Privacy() {
           <section>
             <h2 className="text-xl font-semibold text-white">6. Third-Party Subprocessors</h2>
             <p className="mt-3">
-              To deliver the Service reliably, ParkGrid LLC relies on carefully vetted third-party
-              subprocessors bound by contractual confidentiality and data protection obligations,
-              including:
+              To deliver the Service, ParkGrid LLC relies on third-party providers that process
+              information on our behalf under their own service and data protection terms, including:
             </p>
             <ul className="mt-3 list-disc space-y-2.5 pl-5">
               <li>
                 <strong className="font-medium text-white">Cloud Infrastructure and Hosting:</strong>{" "}
-                Secure application servers, managed databases, and encrypted storage.
+                Application servers, databases, and file storage.
               </li>
               <li>
                 <strong className="font-medium text-white">VoIP and Telephony Carriers:</strong>{" "}
@@ -106,8 +116,8 @@ export default function Privacy() {
                 <strong className="font-medium text-white">
                   Speech Recognition, Voice Synthesis, and AI Providers:
                 </strong>{" "}
-                Real-time transcription, natural voice generation, and language processing used
-                solely to execute immediate call flows and ParkGrid Intelligence queries.
+                Transcription, voice generation, and language processing used to answer calls,
+                produce transcripts and summaries, and answer ParkGrid Intelligence questions.
               </li>
               <li>
                 <strong className="font-medium text-white">Transactional Email Services:</strong>{" "}
@@ -141,8 +151,12 @@ export default function Privacy() {
             <p className="mt-3">
               Each operator organization is logically isolated in our backend so users can access
               only the properties, reports, monthly rosters, and voice logs belonging to their
-              authorized organization. All communications between your browser, telephony gateways,
-              and ParkGrid servers are protected with encryption in transit (HTTPS/TLS).
+              authorized organization. The ParkGrid Voice demo line is the exception: it uses
+              fictional parking data and its calls are visible to every member of the
+              organizations we authorize to run the demo, so please do not share personal
+              information on it. Connections between your browser and ParkGrid
+              servers are encrypted in transit (HTTPS/TLS). Phone calls themselves travel over the
+              public telephone network.
             </p>
           </section>
 
@@ -155,6 +169,15 @@ export default function Privacy() {
               stored organization data at any time through our official ParkGrid support channel.
               Upon verified deletion requests, we remove active records within a reasonable
               operational window except where retention is required by law.
+            </p>
+            <p className="mt-3">
+              For the ParkGrid Voice demo line, call audio is not stored, and conversations are set to
+              be deleted from our voice provider after 30 days. The filtered transcript stays in
+              ParkGrid.
+            </p>
+            <p className="mt-3">
+              Access records are kept for at least 12 months for security purposes, including after an
+              account is closed.
             </p>
           </section>
 
@@ -177,8 +200,13 @@ export default function Privacy() {
             <p className="mt-3 text-slate-200">
               ParkGrid LLC
               <br />
-              Privacy &amp; Data Requests: Official contact email to be configured before
-              production launch.
+              Privacy &amp; Data Requests:{" "}
+              <a
+                href="mailto:support@getparkgrid.com"
+                className="text-electric-300 underline underline-offset-2 hover:text-white"
+              >
+                support@getparkgrid.com
+              </a>
             </p>
           </section>
     </LegalLayout>

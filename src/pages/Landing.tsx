@@ -29,8 +29,8 @@ const PRODUCTS: ProductDefinition[] = [
     capabilities: [
       "24/7 automated lane answering with property-specific rules",
       "Controlled remote gate open or warm transfer to staff",
-      "Full call logs, recordings, and transcripts by lane",
-      "PCI-free voice flow: never collects card numbers on the call",
+      "Call logs, summaries, and transcripts by lane",
+      "Never asks for card numbers, and filters them out if a caller says one",
     ],
     previewHeader: "ParkGrid Voice - Live lane log",
     previewMeta: "3 active lanes",
@@ -425,6 +425,12 @@ export default function Landing() {
             >
               Terms of Service
             </Link>
+            <a
+              href="mailto:support@getparkgrid.com"
+              className="inline-flex min-h-[44px] items-center transition-colors hover:text-white"
+            >
+              support@getparkgrid.com
+            </a>
             <Link
               to="/login"
               className="inline-flex min-h-[44px] items-center transition-colors hover:text-white"

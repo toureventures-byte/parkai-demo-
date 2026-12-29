@@ -152,7 +152,13 @@ export default function Terms() {
             <p className="mt-3 text-slate-200">
               ParkGrid LLC
               <br />
-              Legal Inquiries: Official contact email to be configured before production launch.
+              Legal Inquiries:{" "}
+              <a
+                href="mailto:support@getparkgrid.com"
+                className="text-electric-300 underline underline-offset-2 hover:text-white"
+              >
+                support@getparkgrid.com
+              </a>
             </p>
           </section>
     </LegalLayout>

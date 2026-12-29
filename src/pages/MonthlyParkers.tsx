@@ -59,14 +59,14 @@ function AddParkerDialog({ property, onClose }: { property: string; onClose: () 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="add-parker-title">
-      <form onSubmit={submit} className="w-full max-w-lg rounded-xl border border-white/10 bg-navy-800 p-6 shadow-2xl">
+      <form onSubmit={submit} className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-white/10 bg-navy-800 p-5 sm:p-6 shadow-2xl">
         <div className="mb-5 flex items-center justify-between">
           <h2 id="add-parker-title" className="text-lg font-semibold text-white">Add a monthly parker</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-slate-400 hover:bg-white/[0.06] hover:text-white"><X className="h-4 w-4" /></button>
         </div>
         <p className="-mt-3 mb-5 text-xs text-slate-500">Property: {property}</p>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="col-span-2 text-xs text-slate-400">Full name *<input required value={f.name} onChange={set("name")} className={clsx(field, "mt-1")} placeholder="Jane Doe" /></label>
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+          <label className="min-[400px]:col-span-2 text-xs text-slate-400">Full name *<input required value={f.name} onChange={set("name")} className={clsx(field, "mt-1")} placeholder="Jane Doe" /></label>
           <label className="text-xs text-slate-400">Company<input value={f.company} onChange={set("company")} className={clsx(field, "mt-1")} /></label>
           <label className="text-xs text-slate-400">Email<input type="email" value={f.email} onChange={set("email")} className={clsx(field, "mt-1")} /></label>
           <label className="text-xs text-slate-400">Vehicle<input value={f.vehicle} onChange={set("vehicle")} className={clsx(field, "mt-1")} placeholder="White Honda Civic" /></label>
@@ -79,7 +79,7 @@ function AddParkerDialog({ property, onClose }: { property: string; onClose: () 
           <label className="text-xs text-slate-400">Monthly rate ($) *<input required type="number" min="0" step="0.01" value={f.rate} onChange={set("rate")} className={clsx(field, "mt-1")} /></label>
           <label className="text-xs text-slate-400">Start date<input type="date" value={f.start_date} onChange={set("start_date")} className={clsx(field, "mt-1")} /></label>
           <label className="text-xs text-slate-400">Contract end<input type="date" value={f.end_date} onChange={set("end_date")} className={clsx(field, "mt-1")} /></label>
-          <label className="col-span-2 text-xs text-slate-400">Access card #<input value={f.card} onChange={set("card")} className={clsx(field, "mt-1")} /></label>
+          <label className="min-[400px]:col-span-2 text-xs text-slate-400">Access card #<input value={f.card} onChange={set("card")} className={clsx(field, "mt-1")} /></label>
         </div>
         {error && <p className="mt-4 text-sm text-rose-300">{error}</p>}
         <div className="mt-6 flex justify-end gap-2">
@@ -95,7 +95,7 @@ function ConfirmRemove({ name, onCancel, onConfirm }: { name: string; onCancel: 
   const [busy, setBusy] = useState(false);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-labelledby="remove-title">
-      <div className="w-full max-w-sm rounded-xl border border-white/10 bg-navy-800 p-6 shadow-2xl">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-xl border border-white/10 bg-navy-800 p-6 shadow-2xl">
         <h2 id="remove-title" className="text-lg font-semibold text-white">Remove {name}?</h2>
         <p className="mt-2 text-sm text-slate-400">This deletes the parker and their invoice history from your roster. It can't be undone.</p>
         <div className="mt-6 flex justify-end gap-2">
@@ -105,6 +105,22 @@ function ConfirmRemove({ name, onCancel, onConfirm }: { name: string; onCancel: 
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function FlagList({ parker }: { parker: MonthlyParker }) {
+  if (!parker.flags.length) {
+    return <span className="flex items-center gap-1 text-xs text-emerald-300/80"><CheckCircle2 className="h-3.5 w-3.5" /> In good standing</span>;
+  }
+  return (
+    <div className="space-y-1.5">
+      {parker.flags.map((f) => (
+        <div key={f.code}>
+          <Badge tone={SEVERITY_TONE[f.severity]}>{f.label}</Badge>
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">{f.reason}</p>
+        </div>
+      ))}
     </div>
   );
 }
@@ -156,6 +172,25 @@ export default function MonthlyParkers() {
 
   const owed = parkers.reduce((s, p) => s + p.balance, 0);
   const busy = monthlyStatus === "loading" || monthlyStatus === "saving";
+
+  const rowActions = (p: MonthlyParker, row?: ParkerRow) => (
+    <div className="flex shrink-0 items-center justify-end gap-1">
+      {p.balance > 0 && row && report && (
+        <button
+          onClick={async () => { setPaying(row.id); try { await markPaid(row.id, report.asOf); } finally { setPaying(null); } }}
+          disabled={paying === row.id}
+          className="whitespace-nowrap rounded px-2 py-1 text-xs text-electric-300 ring-1 ring-inset ring-electric-500/30 hover:bg-electric-500/10 disabled:opacity-50 [@media(pointer:coarse)]:min-h-[40px]"
+        >
+          {paying === row.id ? "Saving…" : "Mark paid"}
+        </button>
+      )}
+      {row && (
+        <button onClick={() => setRemoving({ row, name: p.name })} aria-label={`Remove ${p.name}`} className="flex items-center justify-center rounded p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-rose-300 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10">
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
 
   if (!report?.monthly) {
     return (
@@ -232,7 +267,7 @@ export default function MonthlyParkers() {
               <button
                 key={f.key}
                 onClick={() => setFilter(f.key)}
-                className={clsx("rounded-md px-3 py-1 text-xs", filter === f.key ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]")}
+                className={clsx("rounded-md px-3 py-1 text-xs [@media(pointer:coarse)]:min-h-[40px]", filter === f.key ? "bg-electric-200 font-medium text-ink" : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]")}
               >
                 {f.label} <span className={clsx("tabular-nums", filter === f.key ? "text-ink/70" : "text-slate-500")}>{counts[f.key]}</span>
               </button>
@@ -244,7 +279,7 @@ export default function MonthlyParkers() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="relative hidden overflow-x-auto lg:block">
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-slate-500">
               <tr className="border-b border-white/[0.06]">
@@ -269,37 +304,11 @@ export default function MonthlyParkers() {
                     <td className="px-3 py-3 text-xs text-slate-300">{p.vehicle ?? "-"}<span className="block text-slate-500">{p.plate ?? ""}</span></td>
                     <td className="px-3 py-3 text-xs text-slate-300">{p.spaceType ?? "-"}<span className="block text-slate-500 tabular-nums">{p.rate ? `${money(p.rate)}/mo` : ""}{p.end ? ` · ends ${fmtDay(p.end)}` : ""}</span></td>
                     <td className="max-w-md px-3 py-3">
-                      {p.flags.length ? (
-                        <div className="space-y-1.5">
-                          {p.flags.map((f) => (
-                            <div key={f.code}>
-                              <Badge tone={SEVERITY_TONE[f.severity]}>{f.label}</Badge>
-                              <p className="mt-1 text-xs leading-relaxed text-slate-400">{f.reason}</p>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="flex items-center gap-1 text-xs text-emerald-300/80"><CheckCircle2 className="h-3.5 w-3.5" /> In good standing</span>
-                      )}
+                      <FlagList parker={p} />
                     </td>
                     <td className="px-3 py-3 text-right font-medium text-white tabular-nums">{p.balance ? money(p.balance) : "-"}</td>
                     <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        {p.balance > 0 && row && (
-                          <button
-                            onClick={async () => { setPaying(row.id); try { await markPaid(row.id, report.asOf); } finally { setPaying(null); } }}
-                            disabled={paying === row.id}
-                            className="whitespace-nowrap rounded px-2 py-1 text-xs text-electric-300 ring-1 ring-inset ring-electric-500/30 hover:bg-electric-500/10 disabled:opacity-50"
-                          >
-                            {paying === row.id ? "Saving…" : "Mark paid"}
-                          </button>
-                        )}
-                        {row && (
-                          <button onClick={() => setRemoving({ row, name: p.name })} aria-label={`Remove ${p.name}`} className="rounded p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-rose-300">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
+                      {rowActions(p, row)}
                     </td>
                   </tr>
                 );
@@ -310,6 +319,43 @@ export default function MonthlyParkers() {
             </tbody>
           </table>
         </div>
+
+        {/* Phones and tablets: one card per parker, nothing hidden to the right. */}
+        <ul className="divide-y divide-white/[0.06] lg:hidden">
+          {shown.map((p) => {
+            const row = rowsByCode.get(p.id);
+            const vehicle = [p.vehicle, p.plate].filter(Boolean).join(" · ");
+            const space = [p.spaceType, p.rate ? `${money(p.rate)}/mo` : "", p.end ? `ends ${fmtDay(p.end)}` : ""].filter(Boolean).join(" · ");
+            return (
+              <li key={p.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-medium text-white">{p.name}</p>
+                    <p className="text-xs text-slate-500">{[row?.parker_code, p.company].filter(Boolean).join(" · ")}</p>
+                    {isInactive(p) && <Badge className="mt-1" tone="neutral">{p.status}</Badge>}
+                  </div>
+                  {p.balance > 0 && (
+                    <p className="shrink-0 text-right font-medium text-white tabular-nums">
+                      {money(p.balance)}
+                      <span className="block text-xs font-normal text-slate-500">owed</span>
+                    </p>
+                  )}
+                </div>
+                {(vehicle || space) && (
+                  <div className="space-y-0.5 text-xs text-slate-400">
+                    {vehicle && <p>{vehicle}</p>}
+                    {space && <p className="tabular-nums">{space}</p>}
+                  </div>
+                )}
+                <div className="flex items-end justify-between gap-3">
+                  <div className="min-w-0"><FlagList parker={p} /></div>
+                  {rowActions(p, row)}
+                </div>
+              </li>
+            );
+          })}
+          {!shown.length && <li className="px-4 py-10 text-center text-sm text-slate-500">No parkers match this view.</li>}
+        </ul>
       </Card>
 
       {adding && property && <AddParkerDialog property={property} onClose={() => setAdding(false)} />}

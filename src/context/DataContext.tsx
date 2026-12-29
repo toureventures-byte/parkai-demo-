@@ -4,7 +4,8 @@ import { readFile } from "../lib/parse";
 import { detectDataset, remapAs, requiredMet } from "../lib/detect";
 import { analyzeAll } from "../lib/analyze";
 import { autoSummary } from "../lib/ai";
-import { fetchFacilities, fetchFacilitySummary, getStoredAccessToken } from "../lib/backendApi";
+import { cleanTable, redactCards } from "../lib/cardGuard";
+import { fetchFacilitySummary, findFacilityWithData, getStoredAccessToken } from "../lib/backendApi";
 import { saveFile, removeFile, clearFiles, loadFiles } from "../lib/store";
 import { monthlyStore, rowsFromDatasets, datasetsFromRows, type ParkerRow, type InvoiceRow, type NewParker } from "../lib/monthlyStore";
 import { useAuth } from "./AuthContext";
@@ -22,6 +23,8 @@ interface DataState {
   reports: PropertyReport[];
   reading: string[];
   errors: { file: string; message: string }[];
+  /** Files read normally, but in which payment card data was found and removed. */
+  notices: { file: string; message: string }[];
   aiStatus: AiStatus;
   summaries: Record<string, Summary>;
   addFiles: (files: File[]) => Promise<void>;
@@ -74,6 +77,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [monthlyError, setMonthlyError] = useState("");
   const [reading, setReading] = useState<string[]>([]);
   const [errors, setErrors] = useState<{ file: string; message: string }[]>([]);
+  const [notices, setNotices] = useState<{ file: string; message: string }[]>([]);
   const [aiStatus, setAiStatus] = useState<AiStatus>("unknown");
   const [summaries, setSummaries] = useState<Record<string, Summary>>({});
   const aiStatusRef = useRef<AiStatus>("unknown");
@@ -125,7 +129,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setReading((r) => [...r, ...files.map((f) => f.name)]);
     await Promise.all(files.map(async (file) => {
       try {
-        const tables = await readFile(file);
+        const read = (await readFile(file)).map(cleanTable);
+        const tables = read.map((r) => r.table);
+        const cardCells = read.reduce((n, r) => n + r.removed, 0);
+        const hasCards = cardCells > 0 || redactCards(file.name) !== file.name;
+        // The original would still contain the cards: never keep it in this browser.
+        if (hasCards) await removeFile(file.name);
+        setNotices((n) => [
+          ...n.filter((x) => x.file !== file.name),
+          ...(cardCells > 0
+            ? [{ file: file.name, message: `payment card data was found and removed from ${cardCells} cell${cardCells > 1 ? "s" : ""}. The original file was not kept, so upload it again after a page refresh. Ideally, export it without card numbers.` }]
+            : []),
+        ]);
         if (!tables.length) throw new Error("No table found in this file.");
         const detected = tables.map((t) => detectDataset(t));
         const monthlyTables = detected.filter(isMonthlyKind);
@@ -148,7 +163,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
         }
         setDatasets((prev) => [...prev.filter((d) => d.source !== file.name), ...detected]);
-        if (persist) void saveFile(file);
+        if (persist && !hasCards) void saveFile(file);
         setErrors((e) => e.filter((x) => x.file !== file.name));
       } catch (e) {
         setErrors((errs) => [...errs.filter((x) => x.file !== file.name), { file: file.name, message: e instanceof Error ? e.message : String(e) }]);
@@ -163,6 +178,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (lastUser.current && lastUser.current !== userId) {
       setDatasets([]);
+      setNotices([]);
       setSummaries({});
       requested.current.clear();
       setMonthly({ parkers: [], invoices: [] });
@@ -205,13 +221,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
 
     setSummaries((s) => ({ ...s, [key]: { text: autoSummary(report), by: "auto", loading: true } }));
-    void fetchFacilities()
-      .then((facilities) => {
-        const fac =
-          facilities.find(
-            (f) => f.name.toLowerCase() === property.toLowerCase() || f.code.toLowerCase() === property.toLowerCase(),
-          ) ?? facilities[0];
-        if (!fac) throw new Error("No facility available");
+    void findFacilityWithData(property)
+      .then((fac) => {
+        if (!fac) throw new Error("The server has no data for this property");
         return fetchFacilitySummary(fac.id);
       })
       .then((res) => {
@@ -234,7 +246,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [reports, summaries]);
 
   const value: DataState = {
-    datasets, reports, reading, errors, aiStatus, summaries: summariesByProperty, sites, setSite,
+    datasets, reports, reading, errors, notices, aiStatus, summaries: summariesByProperty, sites, setSite,
     addFiles: (files) => ingest(files),
     loadSample,
     removeDataset: (id) => setDatasets((ds) => {
@@ -246,7 +258,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setProperty: (id, property) => update(id, (d) => ({ ...d, property })),
     setKind: (id, kind) => update(id, (d) => remapAs(d, kind)),
     setMapping: (id, field, column) => update(id, (d) => ({ ...d, mapping: { ...d.mapping, [field]: column }, mappedBy: "user" })),
-    clearAll: () => { setDatasets([]); setErrors([]); setSummaries({}); requested.current.clear(); void clearFiles(); },
+    clearAll: () => { setDatasets([]); setErrors([]); setNotices([]); setSummaries({}); requested.current.clear(); void clearFiles(); },
     ensureSummary,
     noteAi,
     monthly, monthlyStatus, monthlyError,

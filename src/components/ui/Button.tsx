@@ -23,8 +23,8 @@ export function Button({
     danger: "bg-rose-600 text-white hover:bg-rose-500",
   };
   const sizes = {
-    sm: "px-2.5 py-1.5 text-xs",
-    md: "px-4 py-2 text-sm",
+    sm: "px-2.5 py-1.5 text-xs [@media(pointer:coarse)]:min-h-[40px]",
+    md: "px-4 py-2 text-sm [@media(pointer:coarse)]:min-h-[40px]",
     lg: "px-5 py-2.5 text-sm",
   };
 

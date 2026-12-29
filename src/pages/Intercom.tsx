@@ -33,7 +33,6 @@ export default function Intercom() {
     facilities,
     selectedFacilityId,
     selectedFacility,
-    setSelectedFacilityId,
     facilitiesLoading,
     facilitiesError,
     reloadFacilities,
@@ -181,21 +180,6 @@ export default function Intercom() {
           actions={
             <div className="flex flex-wrap items-center gap-2.5">
               {serviceStatusBadge}
-
-              {facilities.length > 1 && (
-                <select
-                  aria-label="Switch property"
-                  value={selectedFacilityId}
-                  onChange={(e) => setSelectedFacilityId(e.target.value)}
-                  className="min-h-[40px] max-w-[220px] truncate rounded-md border border-white/10 bg-navy-800 px-3 py-1.5 text-xs font-medium text-white focus:border-electric-400 focus:outline-none md:hidden"
-                >
-                  {facilities.map((facility) => (
-                    <option key={facility.id} value={facility.id}>
-                      {facility.name}
-                    </option>
-                  ))}
-                </select>
-              )}
 
               <div
                 role="tablist"

@@ -77,7 +77,7 @@ function PolicySwitchRow({
         disabled={disabled}
         onClick={onToggle}
         className={clsx(
-          "relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400 disabled:cursor-not-allowed disabled:opacity-50",
+          "relative mt-0.5 after:absolute after:-inset-2.5 after:content-[''] inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400 disabled:cursor-not-allowed disabled:opacity-50",
           checked
             ? "border-electric-400/50 bg-electric-500/30"
             : "border-white/15 bg-navy-700",
@@ -401,7 +401,7 @@ export function PolicyTab({
         />
 
         <p className="rounded-lg border border-white/[0.06] bg-navy-900/60 px-3.5 py-2.5 text-xs text-slate-400">
-          All calls begin with a brief automated recording notice for US state compliance.
+          Callers must be told at the start that the call is transcribed or recorded. Rules vary by state: check your greeting and lane signs.
         </p>
       </Card>
 

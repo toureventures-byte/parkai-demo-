@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2, Eye, EyeOff } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import { SESSION_ENDED_KEY, useAuth } from "../context/AuthContext";
 import {
   login as apiLogin,
   register as apiRegister,
@@ -132,7 +132,20 @@ export default function Login() {
   // Feedback states
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => {
+    try {
+      return sessionStorage.getItem(SESSION_ENDED_KEY) ? "Your session has ended. Please sign in again." : "";
+    } catch {
+      return "";
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(SESSION_ENDED_KEY);
+    } catch {
+      // Storage unavailable
+    }
+  }, []);
 
   useEffect(() => {
     if (auth.isAuthenticated) {

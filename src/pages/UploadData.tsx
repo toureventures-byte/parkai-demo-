@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { UploadCloud, FileSpreadsheet, FileText, Loader2, Trash2, ChevronDown, ChevronRight, CheckCircle2, AlertTriangle } from "lucide-react";
+import { ShieldCheck, UploadCloud, FileSpreadsheet, FileText, Loader2, Trash2, ChevronDown, ChevronRight, CheckCircle2, AlertTriangle } from "lucide-react";
 import clsx from "clsx";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
@@ -8,6 +8,7 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { useData } from "../context/DataContext";
 import { FIELDS, KIND_LABELS, REQUIRED, requiredMet } from "../lib/detect";
+import { redactCards } from "../lib/cardGuard";
 import type { Dataset, DatasetKind } from "../lib/types";
 import { toText } from "../lib/values";
 
@@ -78,8 +79,8 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-electric-500/10 text-electric-400">
           {isPdf ? <FileText className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-white">{ds.source}</p>
+        <div className="min-w-[60%] flex-1 sm:min-w-0">
+          <p className="break-all text-sm font-medium text-white sm:truncate">{ds.source}</p>
           <p className="text-xs text-slate-500 tabular-nums">
             {ds.sheet !== "CSV" && `${ds.sheet} · `}{ds.rows.length.toLocaleString()} rows · {mappedCount} of {ds.headers.length} columns mapped
           </p>
@@ -97,7 +98,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
         ) : (
           <Badge tone="warning" dot>{ds.kind === "unknown" ? "Needs a type" : "Needs a column"}</Badge>
         )}
-        <button onClick={() => removeDataset(ds.id)} className="rounded p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-rose-300" aria-label={`Remove ${ds.source}`}>
+        <button onClick={() => removeDataset(ds.id)} className="ml-auto flex items-center justify-center rounded p-1.5 text-slate-500 hover:bg-white/[0.06] hover:text-rose-300 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 sm:ml-0" aria-label={`Remove ${ds.source}`}>
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
@@ -108,7 +109,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
             list="pg-properties"
             value={ds.property}
             onChange={(e) => setProperty(ds.id, e.target.value)}
-            className="w-56 rounded border border-white/10 bg-navy-900 px-2 py-1.5 text-slate-100 focus:border-electric-500/50 focus:outline-none"
+            className="w-56 min-w-0 rounded border border-white/10 bg-navy-900 px-2 py-1.5 text-slate-100 focus:border-electric-500/50 focus:outline-none"
           />
           <datalist id="pg-properties">{properties.map((p) => <option key={p} value={p} />)}</datalist>
         </label>
@@ -122,14 +123,14 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
           ) : null
         )}
         {(ds.kind === "roster" || ds.kind === "payments") && ok && (ds.mappedBy === "user" || ds.importError || ds.imported === 0) && (
-          <button onClick={() => void reimport(ds.id)} className="text-electric-300 hover:text-electric-200">
+          <button onClick={() => void reimport(ds.id)} className="text-electric-300 hover:text-electric-200 [@media(pointer:coarse)]:min-h-[40px]">
             {ds.imported ? "Re-import with these settings" : "Import to Monthly parkers"}
           </button>
         )}
         {!ok && missing.length > 0 && (
           <span className="flex items-center gap-1 text-amber-300"><AlertTriangle className="h-3.5 w-3.5" /> Map: {missing.join(", ")}</span>
         )}
-        <button onClick={() => setOpen((o) => !o)} className="ml-auto flex items-center gap-1 text-slate-300 hover:text-white">
+        <button onClick={() => setOpen((o) => !o)} className="ml-auto flex items-center gap-1 text-slate-300 hover:text-white [@media(pointer:coarse)]:min-h-[40px]">
           {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />} Review column mapping
         </button>
       </div>
@@ -139,7 +140,7 @@ function DatasetCard({ ds, properties }: { ds: Dataset; properties: string[] }) 
 }
 
 export default function UploadData() {
-  const { datasets, reports, reading, errors, addFiles, loadSample, clearAll } = useData();
+  const { datasets, reports, reading, errors, notices, addFiles, loadSample, clearAll } = useData();
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const properties = [...new Set(datasets.map((d) => d.property))];
@@ -202,7 +203,7 @@ export default function UploadData() {
         />
       </div>
 
-      {(reading.length > 0 || errors.length > 0) && (
+      {(reading.length > 0 || errors.length > 0 || notices.length > 0) && (
         <div className="mt-4 space-y-2">
           {reading.map((n) => (
             <div key={n} className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-sm text-slate-300">
@@ -215,12 +216,18 @@ export default function UploadData() {
               <span><span className="font-medium">{e.file}:</span> {e.message}</span>
             </div>
           ))}
+          {notices.map((n) => (
+            <div key={n.file} className="flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-200">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              <span><span className="font-medium">{redactCards(n.file)}:</span> {n.message}</span>
+            </div>
+          ))}
         </div>
       )}
 
       {datasets.length > 0 && (
         <div className="mt-8">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-white">
               {datasets.length} table{datasets.length > 1 ? "s" : ""} found across {properties.length} propert{properties.length > 1 ? "ies" : "y"}
             </h2>

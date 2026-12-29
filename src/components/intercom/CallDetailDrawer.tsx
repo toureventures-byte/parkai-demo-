@@ -274,7 +274,7 @@ export function CallDetailDrawer({
   const decisionMeta = detail ? getDecisionMeta(detail.decision) : null;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+    <div className="fixed inset-0 z-40 !mt-0 flex justify-end">
       <div
         aria-hidden="true"
         onClick={onClose}

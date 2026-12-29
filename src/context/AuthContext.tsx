@@ -6,6 +6,7 @@ import {
   getMe,
   getStoredAccessToken,
   getStoredOrgId,
+  SESSION_ENDED_EVENT,
   getStoredUser,
   setStoredOrgId,
   clearAuthSession,
@@ -38,6 +39,7 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 const DEMO_KEY = "parkgrid-demo-authenticated";
+export const SESSION_ENDED_KEY = "parkgrid-session-ended";
 
 function friendly(message: string): string {
   if (/invalid login credentials/i.test(message)) return "That email and password don't match an account.";
@@ -88,6 +90,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setDemoAuthed(true);
     }
   };
+
+  // The server ended the session: leave the app instead of showing errors on every card.
+  useEffect(() => {
+    const onEnded = () => {
+      setBackendToken(null);
+      setBackendUser(null);
+      setActiveOrgId(null);
+      setRawRole(null);
+      setDemoAuthed(false);
+      try {
+        sessionStorage.setItem(SESSION_ENDED_KEY, "true");
+      } catch {
+        // Storage unavailable: the sign-in page just shows no message.
+      }
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+  }, []);
 
   // Hydrate le role metier reel et l'organisation active depuis /auth/me des qu'un jeton Django est present.
   useEffect(() => {

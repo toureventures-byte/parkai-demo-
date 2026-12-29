@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, Check, Copy, PhoneIncoming, RefreshCw } from "lucide-react";
 import {
+  ApiError,
   fetchVoiceDemoAgentConfig,
   fetchVoiceDemoCall,
   fetchVoiceDemoCalls,
@@ -87,12 +88,19 @@ function CopyBlock({ label, value, mono = true }: { label: string; value: string
 
 /** Voice AI phone demo (/app/voice-demo): live calls, what ParkGrid decided, and the 30-scenario test log. */
 export default function VoiceDemo() {
+  const { activeOrgId } = useAuth();
+  // A new organization starts from a blank page: nothing from the previous one stays on screen.
+  return <VoiceDemoPage key={activeOrgId ?? "none"} />;
+}
+
+function VoiceDemoPage() {
   const { mode, activeOrgId } = useAuth();
   const orgId = activeOrgId ?? undefined;
 
   const [tab, setTab] = useState<TabKey>("calls");
   const [info, setInfo] = useState<DemoInfo | null>(null);
   const [infoError, setInfoError] = useState<unknown>(null);
+  const closed = infoError instanceof ApiError && infoError.status === 404;
   const [calls, setCalls] = useState<DemoCall[]>([]);
   const [callsError, setCallsError] = useState<unknown>(null);
   const [results, setResults] = useState<DemoResultRow[]>([]);
@@ -102,6 +110,7 @@ export default function VoiceDemo() {
   const [agentError, setAgentError] = useState<unknown>(null);
   const newestSeen = useRef<number | null>(null);
   const followNewest = useRef(true);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   const loadInfo = useCallback(() => {
     setInfoError(null);
@@ -135,13 +144,13 @@ export default function VoiceDemo() {
   }, [mode, loadInfo, loadResults]);
 
   useEffect(() => {
-    if (mode !== "django") return;
+    if (mode !== "django" || closed) return;
     void loadCalls();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadCalls();
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [mode, loadCalls]);
+  }, [mode, closed, loadCalls]);
 
   useEffect(() => {
     if (selectedId === null) {
@@ -170,6 +179,8 @@ export default function VoiceDemo() {
   const selectCall = (id: number) => {
     followNewest.current = id === calls[0]?.id;
     setSelectedId(id);
+    // Below the desktop layout the conversation is under the list: bring it into view.
+    if (window.innerWidth < 1024) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const onScored = (updated: DemoCall) => {
@@ -183,6 +194,17 @@ export default function VoiceDemo() {
         <PageHeader eyebrow="Voice AI" title="Live phone demo" />
         <Card>
           <p className="text-sm text-slate-300">Sign in with a ParkGrid account to use the phone demo.</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (closed) {
+    return (
+      <div>
+        <PageHeader eyebrow="Voice AI" title="Live phone demo" />
+        <Card>
+          <p className="text-sm text-slate-300">The phone demo is not available for your organization.</p>
         </Card>
       </div>
     );
@@ -260,7 +282,7 @@ export default function VoiceDemo() {
       {tab === "calls" && (
         <>
           {callsError != null && <ErrorNotice error={callsError} onRetry={() => void loadCalls()} compact className="mb-4" />}
-          <div className="grid gap-4 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <Card className="lg:col-span-2" padded={false}>
               <div className="border-b border-white/[0.06] px-5 py-4">
                 <h3 className="text-sm font-semibold text-white">Recent calls</h3>
@@ -273,7 +295,7 @@ export default function VoiceDemo() {
                   <p className="text-xs text-slate-500">Call the demo line and the call will show up here.</p>
                 </div>
               ) : (
-                <ul className="max-h-[640px] divide-y divide-white/[0.04] overflow-y-auto">
+                <ul className="max-h-80 divide-y lg:max-h-[640px] divide-white/[0.04] overflow-y-auto">
                   {calls.map((c) => (
                     <li key={c.id}>
                       <button
@@ -285,7 +307,7 @@ export default function VoiceDemo() {
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-sm font-medium text-white">
+                          <p className="min-w-0 truncate text-sm font-medium text-white">
                             {c.suite_number
                               ? `${c.suite_number}. ${info?.scenarios.find((s) => s.number === c.suite_number)?.title ?? ""}`
                               : c.summary || `Call on ${c.lane_name}`}
@@ -314,7 +336,7 @@ export default function VoiceDemo() {
               )}
             </Card>
 
-            <div className="space-y-4 lg:col-span-3">
+            <div ref={detailRef} className="min-w-0 scroll-mt-20 space-y-4 lg:col-span-3">
               {!detail ? (
                 <Card>
                   <p className="py-10 text-center text-sm text-slate-500">Select a call to see the conversation.</p>

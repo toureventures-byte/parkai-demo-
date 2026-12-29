@@ -153,7 +153,7 @@ export function LaneFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center md:p-4">
+    <div className="fixed inset-0 z-40 !mt-0 flex items-center justify-center md:p-4">
       <div
         aria-hidden="true"
         onClick={onClose}
@@ -381,7 +381,7 @@ export function LaneFormModal({
                 aria-labelledby="lane-active-label"
                 onClick={() => setIsActive((v) => !v)}
                 className={clsx(
-                  "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400",
+                  "relative inline-flex h-6 w-11 shrink-0 after:absolute after:-inset-2.5 after:content-[''] cursor-pointer items-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400",
                   isActive
                     ? "border-electric-400/50 bg-electric-500/30"
                     : "border-white/15 bg-navy-700",

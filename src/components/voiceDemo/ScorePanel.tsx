@@ -110,7 +110,7 @@ export function ScorePanel({
                   aria-pressed={form[c.key] === v}
                   onClick={() => setForm((f) => ({ ...f, [c.key]: f[c.key] === v ? null : v }))}
                   className={clsx(
-                    "rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition-colors",
+                    "rounded-md px-2.5 py-1 [@media(pointer:coarse)]:min-h-[40px] [@media(pointer:coarse)]:min-w-[48px] text-xs font-medium ring-1 ring-inset transition-colors",
                     form[c.key] === v
                       ? v
                         ? "bg-emerald-500/20 text-emerald-200 ring-emerald-500/40"

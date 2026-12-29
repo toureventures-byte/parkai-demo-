@@ -327,13 +327,23 @@ function getHeaders(orgId?: string, extraHeaders: HeadersInit = {}): HeadersInit
   };
 }
 
-let refreshInFlight: Promise<AuthTokenResponse> | null = null;
+/** Sent when the server refuses to renew the session (password changed, signed out elsewhere, expired). */
+export const SESSION_ENDED_EVENT = "parkgrid:session-ended";
 
-async function refreshSessionOnce(): Promise<AuthTokenResponse> {
+let refreshInFlight: Promise<void> | null = null;
+
+async function refreshSessionOnce(): Promise<void> {
   if (!refreshInFlight) {
-    refreshInFlight = refreshToken().finally(() => {
-      refreshInFlight = null;
-    });
+    const used = getStoredRefreshToken();
+    refreshInFlight = refreshToken()
+      .then(() => undefined)
+      .catch((err) => {
+        const current = getStoredRefreshToken();
+        if (!current || current === used) throw err;
+      })
+      .finally(() => {
+        refreshInFlight = null;
+      });
   }
   return refreshInFlight;
 }
@@ -354,7 +364,12 @@ async function authFetch(
   try {
     await refreshSessionOnce();
   } catch {
-    return res;
+    if (!getStoredRefreshToken()) return res;
+    // The session may still be valid, the server just could not renew it: report an outage, not a sign-out.
+    return new Response(JSON.stringify({ detail: "Service temporarily unavailable." }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
   }
   return fetch(`${API_BASE}${path}`, {
     ...init,
@@ -488,7 +503,12 @@ export async function refreshToken(refreshTokenValue?: string): Promise<AuthToke
     body: JSON.stringify({ refresh_token: token }),
   });
   if (!res.ok) {
-    clearAuthSession();
+    // Only a refusal ends the session: a server restarting (5xx) or busy (429) must not sign people out.
+    // If the stored token changed meanwhile, another tab has already renewed the session.
+    if ((res.status === 400 || res.status === 401) && getStoredRefreshToken() === token) {
+      clearAuthSession();
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+    }
     throw new Error("Session expired. Please log in again.");
   }
   const data: AuthTokenResponse = await res.json();
@@ -556,6 +576,21 @@ export async function fetchFacilityKpis(facilityId: string, orgId?: string): Pro
   const res = await authFetch(`/facilities/${facilityId}/kpis`, {}, orgId);
   if (!res.ok) throw new Error(`Failed to fetch KPIs: ${res.statusText}`);
   return await res.json();
+}
+
+/**
+ * The server facility that holds this property's data, or null. Files uploaded on the Upload page
+ * stay in the browser, so the server may know the facility without any figures: its AI would then
+ * answer "$0 revenue, nothing to report" next to a dashboard that says the opposite.
+ */
+export async function findFacilityWithData(property: string, orgId?: string): Promise<BackendFacility | null> {
+  const name = property.trim().toLowerCase();
+  const facility = (await fetchFacilities(orgId)).find(
+    (f) => f.name.toLowerCase() === name || f.code.toLowerCase() === name,
+  );
+  if (!facility) return null;
+  const kpis = await fetchFacilityKpis(facility.id, orgId);
+  return kpis.total_transactions > 0 ? facility : null;
 }
 
 export async function fetchFacilityAudits(

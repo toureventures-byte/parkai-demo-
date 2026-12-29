@@ -3,6 +3,7 @@ import { FIELDS } from "./detect";
 import { dayKey, toNumber, toText, toTimestamp } from "./values";
 import { supabase } from "./supabase";
 import { BALANCE_ON_FILE } from "./analyze";
+import { redactRecord } from "./cardGuard";
 
 export interface ParkerRow {
   id: string;
@@ -47,6 +48,12 @@ interface Store {
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
+/** Supabase errors are plain objects: without this, the screen shows "[object Object]". */
+function readable(error: { message?: string; code?: string }): Error {
+  if (error.code === "42501") return new Error("monthly parkers can't be saved with this sign-in yet. Your file is still analyzed in ParkGrid Audit.");
+  return new Error(error.message || "the change could not be saved. Please try again.");
+}
+
 const supabaseStore: Store = {
   async load() {
     const sb = supabase!;
@@ -54,7 +61,7 @@ const supabaseStore: Store = {
       const out: T[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await sb.from(table).select("*").order("created_at").range(from, from + 999);
-        if (error) throw error;
+        if (error) throw readable(error);
         out.push(...((data ?? []) as T[]));
         if (!data || data.length < 1000) break;
       }
@@ -69,11 +76,11 @@ const supabaseStore: Store = {
   async replaceProperty(property, parkers, invoices) {
     const sb = supabase!;
     const { error: delErr } = await sb.from("parkers").delete().eq("property", property);
-    if (delErr) throw delErr;
+    if (delErr) throw readable(delErr);
     const idByKey = new Map<string, string>();
     for (let i = 0; i < parkers.length; i += 500) {
       const { data, error } = await sb.from("parkers").insert(parkers.slice(i, i + 500)).select("id, parker_code, name");
-      if (error) throw error;
+      if (error) throw readable(error);
       for (const r of data ?? []) idByKey.set(keyOf(r.parker_code, r.name), r.id);
     }
     const rows = invoices
@@ -81,24 +88,24 @@ const supabaseStore: Store = {
       .filter((r): r is typeof r & { parker_id: string } => !!r.parker_id);
     for (let i = 0; i < rows.length; i += 500) {
       const { error } = await sb.from("invoices").insert(rows.slice(i, i + 500));
-      if (error) throw error;
+      if (error) throw readable(error);
     }
   },
   async addParker(p) {
     const { data, error } = await supabase!.from("parkers").insert(p).select("*").single();
-    if (error) throw error;
+    if (error) throw readable(error);
     return { ...(data as ParkerRow), rate: num((data as ParkerRow).rate) };
   },
   async removeParker(id) {
     const { error } = await supabase!.from("parkers").delete().eq("id", id);
-    if (error) throw error;
+    if (error) throw readable(error);
   },
   async markPaid(parkerId, paidDate) {
     const { data, error } = await supabase!.from("invoices").select("id, amount_due").eq("parker_id", parkerId).is("paid_date", null);
-    if (error) throw error;
+    if (error) throw readable(error);
     for (const inv of data ?? []) {
       const { error: e2 } = await supabase!.from("invoices").update({ paid_date: paidDate, amount_paid: inv.amount_due, method: "Recorded in ParkGrid" }).eq("id", inv.id);
-      if (e2) throw e2;
+      if (e2) throw readable(e2);
     }
   },
 };
@@ -109,7 +116,13 @@ const LS = "parkgrid-monthly-v1";
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 function readLocal(): { parkers: ParkerRow[]; invoices: InvoiceRow[] } {
   try {
-    return JSON.parse(localStorage.getItem(LS) || "") as { parkers: ParkerRow[]; invoices: InvoiceRow[] };
+    const raw = localStorage.getItem(LS) || "";
+    const saved = JSON.parse(raw) as { parkers: ParkerRow[]; invoices: InvoiceRow[] };
+    // Data saved before the card filter existed is cleaned the first time it is read.
+    const clean = { parkers: saved.parkers.map(redactRecord), invoices: saved.invoices.map(redactRecord) };
+    const next = JSON.stringify(clean);
+    if (next !== raw) localStorage.setItem(LS, next);
+    return clean;
   } catch {
     return { parkers: [], invoices: [] };
   }
@@ -163,7 +176,16 @@ const localStore: Store = {
   },
 };
 
-export const monthlyStore: Store = supabase ? supabaseStore : localStore;
+/** Every write is cleaned of payment card numbers, whichever storage is used. */
+function cardSafe(store: Store): Store {
+  return {
+    ...store,
+    replaceProperty: (property, parkers, invoices) => store.replaceProperty(property, parkers.map(redactRecord), invoices.map(redactRecord)),
+    addParker: (p) => store.addParker(redactRecord(p)),
+  };
+}
+
+export const monthlyStore: Store = cardSafe(supabase ? supabaseStore : localStore);
 
 /* ---------------- Conversions ---------------- */
 

@@ -12,12 +12,14 @@ import {
 import clsx from "clsx";
 import { useState } from "react";
 
+const VOICE_DEMO_PATH = "/app/voice-demo";
+
 const navSections = [
   {
     label: "Operations",
     items: [
       { to: "/app/intercom", mobileLabel: "Voice", label: "ParkGrid Voice", icon: PhoneCall },
-      { to: "/app/voice-demo", mobileLabel: "Demo", label: "Voice demo", icon: Headset },
+      { to: VOICE_DEMO_PATH, mobileLabel: "Demo", label: "Voice demo", icon: Headset },
       { to: "/app/monthly", mobileLabel: "Monthly", label: "ParkGrid Monthly", icon: Building2 },
     ],
   },
@@ -31,10 +33,17 @@ const navSections = [
   },
 ];
 
-const mobileItems = navSections.flatMap((section) => section.items);
+/** Menu entries; "Voice demo" only appears for organizations allowed to open it. */
+function visibleSections(showVoiceDemo: boolean) {
+  if (showVoiceDemo) return navSections;
+  return navSections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => item.to !== VOICE_DEMO_PATH),
+  }));
+}
 
 /** Barre laterale desktop/tablette en 2 groupes, sans icone prefixee en mode etendu. */
-export function Sidebar() {
+export function Sidebar({ showVoiceDemo }: { showVoiceDemo: boolean }) {
   const [collapsed, setCollapsed] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 1024 : false,
   );
@@ -65,7 +74,7 @@ export function Sidebar() {
       </div>
 
       <nav className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
-        {navSections.map((section) => (
+        {visibleSections(showVoiceDemo).map((section) => (
           <div key={section.label} className="mb-5">
             {!collapsed && (
               <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -126,8 +135,9 @@ export function Sidebar() {
   );
 }
 
-/** Barre de navigation basse fixe sur mobile (< 768px) a 6 entrees textuelles compactes (TR-025). */
-export function MobileBottomNav() {
+/** Barre de navigation basse fixe sur mobile (< 768px) a 5 ou 6 entrees textuelles compactes (TR-025). */
+export function MobileBottomNav({ showVoiceDemo }: { showVoiceDemo: boolean }) {
+  const mobileItems = visibleSections(showVoiceDemo).flatMap((section) => section.items);
   const { search } = useLocation();
   const facilityParam = new URLSearchParams(search).get("facility");
   const suffix = facilityParam ? `?facility=${encodeURIComponent(facilityParam)}` : "";
@@ -135,7 +145,10 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-6 border-t border-white/10 bg-navy-950 md:hidden"
+      className={clsx(
+        "fixed inset-x-0 bottom-0 z-30 grid h-16 border-t border-white/10 bg-navy-950 md:hidden",
+        mobileItems.length === 6 ? "grid-cols-6" : "grid-cols-5",
+      )}
     >
       {mobileItems.map((item) => (
         <NavLink

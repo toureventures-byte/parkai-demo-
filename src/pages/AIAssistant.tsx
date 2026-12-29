@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
+import clsx from "clsx";
 import { Send, AlertTriangle } from "lucide-react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
@@ -8,8 +9,7 @@ import { useData } from "../context/DataContext";
 import { offlineAnswer } from "../lib/ai";
 import {
   chatWithBackend,
-  fetchFacilities,
-  checkBackendHealth,
+  findFacilityWithData,
   getStoredAccessToken,
   type BackendFacility,
 } from "../lib/backendApi";
@@ -26,23 +26,25 @@ export default function AIAssistant() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
-  const [facilities, setFacilities] = useState<BackendFacility[]>([]);
+  // The server answers about one facility: only ask it when it holds the data shown on screen.
+  const onlyProperty = reports.length === 1 ? reports[0].property : null;
+  const [facility, setFacility] = useState<BackendFacility | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!getStoredAccessToken()) {
-      noteAi(false);
-      return;
-    }
-    void fetchFacilities()
-      .then((list) => {
-        setFacilities(list);
-        noteAi(list.length > 0);
-      })
-      .catch(() => {
-        noteAi(false);
+    let cancelled = false;
+    const lookup = getStoredAccessToken() && onlyProperty ? findFacilityWithData(onlyProperty) : Promise.resolve(null);
+    void lookup
+      .catch(() => null)
+      .then((found) => {
+        if (cancelled) return;
+        setFacility(found);
+        noteAi(found !== null);
       });
-  }, [noteAi]);
+    return () => {
+      cancelled = true;
+    };
+  }, [noteAi, onlyProperty]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -67,21 +69,15 @@ export default function AIAssistant() {
     setInput("");
     setTyping(true);
 
-    // 1. Try authenticated Django Ninja Backend first
-    if (getStoredAccessToken()) {
+    // 1. The server's AI, when it holds this property's data
+    if (facility) {
       try {
-        const health = await checkBackendHealth();
-        if (health && health.status === "ok") {
-          const facList = facilities.length ? facilities : await fetchFacilities();
-          if (facList.length > 0) {
-            const res = await chatWithBackend(facList[0].id, text.trim(), history);
-            const reply: Message = { id: crypto.randomUUID(), role: "assistant", content: res.answer };
-            setMessages((m) => [...m, reply]);
-            setTyping(false);
-            noteAi(true);
-            return;
-          }
-        }
+        const res = await chatWithBackend(facility.id, text.trim(), history);
+        const reply: Message = { id: crypto.randomUUID(), role: "assistant", content: res.answer };
+        setMessages((m) => [...m, reply]);
+        setTyping(false);
+        noteAi(true);
+        return;
       } catch {
         // Backend request failed, fall back seamlessly to deterministic local heuristics
       }
@@ -116,7 +112,7 @@ export default function AIAssistant() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col">
+    <div className="flex h-[calc(100dvh-10.5rem)] min-h-[34rem] flex-col md:h-[calc(100dvh-8rem)]">
       <PageHeader
         eyebrow="ParkGrid Intelligence"
         title="Ask anything about your parking operations"
@@ -130,13 +126,13 @@ export default function AIAssistant() {
       )}
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden" padded={false}>
-        <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-6">
+        <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
           {messages.length === 0 && (
             <div className="flex justify-start">
               <div className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-electric-500/15">
                 <img src="/parkgrid-mark.png" alt="" className="h-4 w-4 object-contain" />
               </div>
-              <div className="max-w-[75%] rounded-2xl rounded-tl-sm border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-slate-200">
+              <div className="max-w-[85%] rounded-2xl rounded-tl-sm sm:max-w-[75%] border border-white/[0.06] bg-white/[0.03] px-4 py-3 text-sm leading-relaxed text-slate-200">
                 I've read {reports.length === 1 ? "this property's" : `all ${reports.length} properties'`} data. Ask me what changed, what's missing, or who owes what.
               </div>
             </div>
@@ -149,7 +145,7 @@ export default function AIAssistant() {
                 </div>
               )}
               <div
-                className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                className={`max-w-[85%] whitespace-pre-wrap break-words sm:max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   m.role === "user"
                     ? "rounded-tr-sm bg-electric-200 text-ink"
                     : "rounded-tl-sm border border-white/[0.06] bg-white/[0.03] text-slate-200"
@@ -175,11 +171,14 @@ export default function AIAssistant() {
 
         {messages.length === 0 && (
           <div className="grid grid-cols-1 gap-2 border-t border-white/[0.06] p-4 sm:grid-cols-2">
-            {suggestions.map((p) => (
+            {suggestions.map((p, i) => (
               <button
                 key={p}
                 onClick={() => void send(p)}
-                className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-left text-xs text-slate-300 transition-colors hover:border-electric-500/30 hover:bg-white/[0.04]"
+                className={clsx(
+                  "rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-left text-xs text-slate-300 transition-colors hover:border-electric-500/30 hover:bg-white/[0.04]",
+                  i >= 3 && "hidden sm:block",
+                )}
               >
                 {p}
               </button>
@@ -201,7 +200,7 @@ export default function AIAssistant() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about revenue, cash, comps, tickets, late payments…"
-            className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-electric-500/50 focus:outline-none focus:ring-1 focus:ring-electric-500/50"
+            className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-electric-500/50 focus:outline-none focus:ring-1 focus:ring-electric-500/50"
           />
           <button
             type="submit"

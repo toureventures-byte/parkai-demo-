@@ -181,7 +181,7 @@ export function LanesTab({
                               disabled={!canEditIntercom || isBusy}
                               onClick={() => void handleToggleActive(lane)}
                               className={clsx(
-                                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400 disabled:cursor-not-allowed disabled:opacity-50",
+                                "relative inline-flex h-6 w-11 shrink-0 after:absolute after:-inset-2.5 after:content-[''] items-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric-400 disabled:cursor-not-allowed disabled:opacity-50",
                                 lane.is_active
                                   ? "border-electric-400/50 bg-electric-500/30"
                                   : "border-white/15 bg-navy-700",
@@ -285,7 +285,7 @@ export function LanesTab({
                         >
                           <span
                             className={clsx(
-                              "relative inline-flex h-6 w-11 shrink-0 items-center rounded-md border transition-colors",
+                              "relative inline-flex h-6 w-11 shrink-0 after:absolute after:-inset-2.5 after:content-[''] items-center rounded-md border transition-colors",
                               lane.is_active
                                 ? "border-electric-400/50 bg-electric-500/30"
                                 : "border-white/15 bg-navy-700",

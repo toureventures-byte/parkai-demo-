@@ -148,7 +148,22 @@ function MonthlyFlags({ report }: { report: PropertyReport }) {
       <div className="p-5 pb-0">
         <CardHeader title="Monthly parkers flagged by AI" subtitle={`${flagged.length} of ${report.monthly.activeCount} active parkers · billing period ${report.monthly.currentPeriod}`} />
       </div>
-      <div className="overflow-x-auto">
+      <ul className="divide-y divide-white/[0.06] border-t border-white/[0.06] md:hidden">
+        {flagged.map((p) => (
+          <li key={p.id} className="space-y-2 px-5 py-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="break-words text-sm font-medium text-white">{p.name}</p>
+                <p className="text-xs text-slate-500">{p.id}{p.company ? ` · ${p.company}` : ""}</p>
+              </div>
+              {p.balance > 0 && <p className="shrink-0 text-sm font-medium text-white tabular-nums">{money(p.balance)}</p>}
+            </div>
+            <div className="flex flex-wrap gap-1">{p.flags.map((f) => <Badge key={f.code} tone={SEVERITY_TONE[f.severity]}>{f.label}</Badge>)}</div>
+            <p className="text-xs leading-relaxed text-slate-400">{p.flags.map((f) => f.reason).join(" ")}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-y border-white/[0.06] text-xs text-slate-500">
             <tr>
@@ -219,7 +234,7 @@ export default function Insights() {
         description={[fmtPeriod(current.period), current.monthly ? `as of ${fmtDay(current.asOf)}` : ""].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Link to="/app/assistant" className="inline-flex items-center rounded-lg bg-white/[0.06] px-3 py-2 text-xs font-medium text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]">
+            <Link to="/app/assistant" className="inline-flex items-center rounded-lg bg-white/[0.06] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-[40px] font-medium text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1]">
               Ask ParkGrid
             </Link>
             <Button size="sm" onClick={() => void download()} disabled={downloading}>
