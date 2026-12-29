@@ -426,10 +426,10 @@ export default function Landing() {
               Terms of Service
             </Link>
             <a
-              href="mailto:support@getparkgrid.com"
+              href="mailto:moctar@getparkgrid.com"
               className="inline-flex min-h-[44px] items-center transition-colors hover:text-white"
             >
-              support@getparkgrid.com
+              moctar@getparkgrid.com
             </a>
             <Link
               to="/login"

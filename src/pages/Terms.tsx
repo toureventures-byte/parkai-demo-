@@ -154,10 +154,10 @@ export default function Terms() {
               <br />
               Legal Inquiries:{" "}
               <a
-                href="mailto:support@getparkgrid.com"
+                href="mailto:moctar@getparkgrid.com"
                 className="text-electric-300 underline underline-offset-2 hover:text-white"
               >
-                support@getparkgrid.com
+                moctar@getparkgrid.com
               </a>
             </p>
           </section>
